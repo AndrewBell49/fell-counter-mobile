@@ -7,12 +7,12 @@ export function Visual({
   title,
   children,
 }: {
-  title: string
+  title: string | null
   children: ReactNode
 }) {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>{title}</Text>
+      {title && <Text style={styles.title}>{title}</Text>}
       <>{children}</>
     </View>
   )

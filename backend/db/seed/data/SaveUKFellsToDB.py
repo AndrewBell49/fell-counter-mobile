@@ -45,9 +45,20 @@ with open('UKHills.csv', newline='\n') as csvfile:
                 continue
 
         countryCode = row[' country']
-        country = "GB"
-        if countryCode == "I":
+        if countryCode == "S":
+            country = "Scotland"
+        elif countryCode == "E" or countryCode == "ES": # England/Scotland border
+            country = "England"
+        elif countryCode == "W":
+            country = "Wales"
+        elif countryCode == "M":
+            country = "Isle of Man"
+        elif countryCode == "C":
+            country = "Channel Islands"
+        elif countryCode == "I":
             country = "Ireland"
+        else:
+            country = "Unknown"
 
         with Database() as db:
             fellID += 1
