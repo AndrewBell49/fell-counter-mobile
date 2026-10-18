@@ -16,7 +16,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLOURS.background,
   },
   title: {
-    paddingTop: 100,
     fontSize: 30,
     textDecorationLine: "underline",
     color: COLOURS.text,

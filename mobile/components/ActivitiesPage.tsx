@@ -1,4 +1,3 @@
-import { useCollapsibleHeader } from "@/components/utils/CollapsibleHeaderContext"
 import { Loading } from "@/components/utils/Loading"
 import { Text } from "@/components/utils/Text"
 import { COLOURS } from "@/constants/colours"
@@ -7,11 +6,11 @@ import { IActivityListItem, IGetActivitiesParams } from "@/services/db/types"
 import React, { useCallback, useEffect, useState } from "react"
 import {
   ActivityIndicator,
+  FlatList,
   RefreshControl,
   StyleSheet,
   View,
 } from "react-native"
-import Animated from "react-native-reanimated"
 
 import { ActivityCard } from "@/components/activityTab/ActivityCard"
 import { FilterModal } from "@/components/activityTab/FilterModal"
@@ -29,7 +28,6 @@ const PAGE_SIZE = 15
 
 export default function ActivitiesPage() {
   const database = useDatabase()
-  const { scrollHandler, headerHeightWithInsets } = useCollapsibleHeader()
 
   const [activities, setActivities] = useState<IActivityListItem[]>([])
   const [sportOptions, setSportOptions] = useState<string[]>(["All"])
@@ -199,7 +197,7 @@ export default function ActivitiesPage() {
 
   if (initialLoading) {
     return (
-      <View style={[styles.container, { paddingTop: headerHeightWithInsets }]}>
+      <View style={styles.container}>
         <View style={styles.centered}>
           <Loading />
         </View>
@@ -209,7 +207,7 @@ export default function ActivitiesPage() {
 
   return (
     <View style={styles.container}>
-      <Animated.FlatList
+      <FlatList
         data={activities}
         keyExtractor={(item) => String(item.id)}
         renderItem={({ item, index }) => (
@@ -220,8 +218,6 @@ export default function ActivitiesPage() {
             )}
           </>
         )}
-        onScroll={scrollHandler}
-        scrollEventThrottle={5}
         ListHeaderComponent={
           <SearchFilterBar
             onPress={() => setFilterModalVisible(true)}
@@ -230,10 +226,7 @@ export default function ActivitiesPage() {
             searchTerm={appliedFilters.search.trim()}
           />
         }
-        contentContainerStyle={[
-          styles.listContent,
-          { paddingTop: headerHeightWithInsets + 10 },
-        ]}
+        contentContainerStyle={styles.listContent}
         onEndReached={handleEndReached}
         onEndReachedThreshold={0.4}
         refreshControl={
@@ -242,7 +235,6 @@ export default function ActivitiesPage() {
             onRefresh={handleRefresh}
             tintColor={COLOURS.primary}
             colors={[COLOURS.primary]}
-            progressViewOffset={headerHeightWithInsets}
           />
         }
         ListFooterComponent={
@@ -288,6 +280,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 10,
+    paddingTop: 10,
     paddingBottom: 16,
   },
   footerLoading: {

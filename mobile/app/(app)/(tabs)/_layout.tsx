@@ -1,4 +1,4 @@
-import { CollapsibleHeaderProvider } from "@/components/utils/CollapsibleHeaderContext"
+import SafeScreen from "@/components/SafeScreen"
 import { Loading } from "@/components/utils/Loading"
 import { COLOURS } from "@/constants/colours"
 import { useUpdateActivities } from "@/hooks/useUpdateActivities"
@@ -8,8 +8,7 @@ import React, { useEffect } from "react"
 import { Image, StyleSheet, View } from "react-native"
 
 export default function TabLayout() {
-  const { trigger, updateDatabaseData, status, isOffline, isReady } =
-    useUpdateActivities()
+  const { trigger, updateDatabaseData, status, isReady } = useUpdateActivities()
 
   useEffect(() => {
     trigger()
@@ -23,14 +22,16 @@ export default function TabLayout() {
 
   if (status !== "ready") {
     return (
-      <View style={styles.loadingContainer}>
-        <Loading message='Syncing your activities...' />
-      </View>
+      <SafeScreen>
+        <View style={styles.loadingContainer}>
+          <Loading message='Syncing your activities...' />
+        </View>
+      </SafeScreen>
     )
   }
 
   return (
-    <CollapsibleHeaderProvider isOffline={isOffline}>
+    <SafeScreen>
       <Tabs
         screenOptions={{
           headerShown: false,
@@ -77,7 +78,7 @@ export default function TabLayout() {
           }}
         />
         <Tabs.Screen
-          name='sports'
+          name='extras'
           options={{
             title: "Extras",
             tabBarIcon: ({ color, size }) => (
@@ -90,7 +91,7 @@ export default function TabLayout() {
           }}
         />
       </Tabs>
-    </CollapsibleHeaderProvider>
+    </SafeScreen>
   )
 }
 
