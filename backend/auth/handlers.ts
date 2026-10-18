@@ -17,7 +17,7 @@ export function getAuthUrl(req: Request, res: Response) {
     `?client_id=${ENV.clientId}` +
     `&response_type=code` +
     `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
-    `&scope=activity:read` +
+    `&scope=activity:read_all` +
     `&state=${platform}`
 
   res.json({ url })
