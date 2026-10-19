@@ -12,8 +12,8 @@ import { haversineDistance } from "../../../lib/geo/distance"
 import { getActiveBagsForActivity } from "../../../db/operations/bags/selectBag"
 import { deactivateBags } from "../../../db/operations/bags/updateBag"
 
-const CHECK_N_POINTS = 5
-const CHECK_N_SECONDS = 5
+const CHECK_N_POINTS = 10
+const CHECK_N_SECONDS = 8
 const DISTANCE_TO_COUNT = 40
 const DISTANCE_TO_EXIT = 300
 

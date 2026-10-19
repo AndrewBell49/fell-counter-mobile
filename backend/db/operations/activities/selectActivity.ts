@@ -120,12 +120,3 @@ export async function getAllUncheckedActivities(
 
   return result
 }
-
-export async function getNullDescriptionActivity() {
-  const result = await db
-    .select()
-    .from(activeActivities)
-    .where(isNull(activeActivities.description))
-
-  return result
-}

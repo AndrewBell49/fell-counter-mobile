@@ -51,10 +51,10 @@ class PeakHandler(osmium.SimpleHandler):
             })
 
 file_mappings = [
-    {"file": "osm_data/austria.osm.pbf", "country": "Austria"},
-    {"file": "osm_data/canada.osm.pbf", "country": "Canada"},
-    {"file": "osm_data/czech-republic.osm.pbf", "country": "Czechia"},
-    {"file": "osm_data/denmark.osm.pbf", "country": "Denmark"},
+    # {"file": "osm_data/austria.osm.pbf", "country": "Austria"},
+    # {"file": "osm_data/canada.osm.pbf", "country": "Canada"},
+    # {"file": "osm_data/czech-republic.osm.pbf", "country": "Czechia"},
+    # {"file": "osm_data/denmark.osm.pbf", "country": "Denmark"},
     {"file": "osm_data/england.osm.pbf", "country": "England"},
     {"file": "osm_data/germany.osm.pbf", "country": "Germany"},
     {"file": "osm_data/guernsey-jersey.osm.pbf", "country": "Channel Islands"},
