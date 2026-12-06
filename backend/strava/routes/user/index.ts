@@ -6,8 +6,6 @@ export async function getUser(req: Request, res: Response) {
   res.json({
     firstName: user.first_name,
     lastName: user.last_name,
-    city: user.city,
-    state: user.state,
-    country: user.country,
+    profilePicture: user.profile_picture,
   })
 }

@@ -1,7 +1,6 @@
-import { UserContext } from "@/context/UserContext"
 import { ApiError } from "@/services/errors/apiError"
 import { getError } from "@/services/errors/errorMessage"
-import { useContext } from "react"
+import { useAuth } from "@clerk/expo"
 
 const RETRIES = 5
 const MAX_SLEEP = 10_000
@@ -9,7 +8,7 @@ const MAX_SLEEP = 10_000
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export function useApi() {
-  const { getHeaders } = useContext(UserContext)
+  const { getToken } = useAuth()
 
   async function request<T>({
     url,
@@ -26,9 +25,16 @@ export function useApi() {
 
     for (let i = 1; i <= retries; i++) {
       try {
+        const token = await getToken()
+        if (!token) throw new ApiError(401, "You are not signed in")
         const res = await fetch(url, {
           ...options,
-          headers: { ...getHeaders(), ...options?.headers },
+          headers: {
+            "Content-Type": "application/json",
+            "ngrok-skip-browser-warning": "true",
+            Authorization: `Bearer ${token}`,
+            ...options?.headers,
+          },
         })
         if (res.ok || allowedCodes.includes(res.status)) {
           return (await res.json()) as T

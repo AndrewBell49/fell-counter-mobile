@@ -39,11 +39,11 @@ export async function updateActivities(user: User) {
       )
     }
 
-    activeJobs.set(user.session_id, { status: "completed" })
+    activeJobs.set(user.clerk_id, { status: "completed" })
   } catch (err) {
     console.log(getError(err).message)
-    activeJobs.set(user.session_id, { status: "failed" })
+    activeJobs.set(user.clerk_id, { status: "failed" })
   } finally {
-    setTimeout(() => activeJobs.delete(user.session_id), 10 * 60 * 1000)
+    setTimeout(() => activeJobs.delete(user.clerk_id), 10 * 60 * 1000)
   }
 }

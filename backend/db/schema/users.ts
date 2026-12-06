@@ -11,29 +11,17 @@ import { db } from ".."
 
 export const users = pgTable("users", {
   id: integer().notNull().primaryKey(),
-  first_name: text().notNull(),
-  last_name: text().notNull(),
-  city: text(),
-  state: text(),
-  country: text(),
+  clerk_id: text().notNull().unique(),
+  first_name: text().default(""),
+  last_name: text().default(""),
+  profile_picture: text().default(""),
 
   created_at: timestamp().notNull().defaultNow(),
   updated_at: timestamp().notNull().defaultNow(),
 
   last_full_refresh: timestamp().notNull().defaultNow(),
 
-  refresh_token: text().notNull(),
-  refresh_token_tag: text().notNull(),
-  refresh_token_iv: text().notNull(),
-
-  access_token: text().notNull(),
-  access_token_tag: text().notNull(),
-  access_token_iv: text().notNull(),
-  access_token_expires_at: timestamp().notNull(),
-
-  session_id: text().notNull().unique(),
-
-  active: boolean().notNull().default(true),
+  active: boolean().default(true),
 })
 
 export type User = typeof users.$inferSelect

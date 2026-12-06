@@ -1,21 +1,20 @@
-import { CustomDrawer } from "@/components/menu/CustomDrawer"
 import { Loading } from "@/components/utils/Loading"
 import { COLOURS } from "@/constants/colours"
 import {
   DatabaseContext,
   ReadyDatabaseProvider,
 } from "@/context/DatabaseContext"
-import { UserContext } from "@/context/UserContext"
+import { useAuth } from "@clerk/expo"
 import { Redirect } from "expo-router"
-import { Drawer } from "expo-router/drawer"
+import { Stack } from "expo-router"
 import React, { useContext } from "react"
 import { Button, StyleSheet, Text, View } from "react-native"
 
 export default function AppLayout() {
-  const { user } = useContext(UserContext)
+  const { isSignedIn } = useAuth()
   const { isReady, error, retryDatabase } = useContext(DatabaseContext)
 
-  if (!user?.sessionId) {
+  if (!isSignedIn) {
     return <Redirect href='/sign-in' />
   }
 
@@ -44,40 +43,28 @@ export default function AppLayout() {
 
   return (
     <ReadyDatabaseProvider>
-      <Drawer
-        drawerContent={(props) => <CustomDrawer {...props} />}
-        screenOptions={{
-          headerShown: false,
-          drawerStyle: {
-            width: 280,
-            backgroundColor: COLOURS.background,
-          },
-          swipeEdgeWidth: 100,
-        }}>
-        <Drawer.Screen
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen
           name='(tabs)'
           options={{
-            drawerLabel: "Home",
             title: "Home",
           }}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name='fells/[id]'
           options={{
             headerShown: true,
             title: "Fell Details",
-            drawerItemStyle: { display: "none" },
           }}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name='activities/[id]'
           options={{
             headerShown: true,
             title: "Activity Details",
-            drawerItemStyle: { display: "none" },
           }}
         />
-      </Drawer>
+      </Stack>
     </ReadyDatabaseProvider>
   )
 }

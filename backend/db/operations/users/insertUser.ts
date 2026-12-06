@@ -6,16 +6,13 @@ export async function insertUser(newUser: NewUser): Promise<User[]> {
     .insert(users)
     .values(newUser)
     .onConflictDoUpdate({
-      target: users.id,
+      target: users.clerk_id,
       set: {
-        refresh_token: newUser.refresh_token,
-        refresh_token_tag: newUser.refresh_token_tag,
-        refresh_token_iv: newUser.refresh_token_iv,
-        access_token: newUser.access_token,
-        access_token_tag: newUser.access_token_tag,
-        access_token_iv: newUser.access_token_iv,
-        access_token_expires_at: newUser.access_token_expires_at,
-        session_id: newUser.session_id,
+        first_name: newUser.first_name,
+        last_name: newUser.last_name,
+        profile_picture: newUser.profile_picture,
+        active: true,
+        updated_at: new Date(),
       },
     })
     .returning()

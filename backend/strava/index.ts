@@ -1,9 +1,6 @@
 import { ErrorRequestHandler, Router } from "express"
 import { updateActivities } from "./routes/updateActivities"
-import { getUserFromSessionId } from "../db/operations/users/selectUser"
-import { User } from "../db/schema/users"
 import { getUser } from "./routes/user/index"
-import { DrizzleQueryError } from "drizzle-orm"
 import { getBagData } from "./routes/bagData"
 import { getActivityData } from "./routes/activityData"
 import { getFellData } from "./routes/fellData"
@@ -12,35 +9,21 @@ import { getClassificationData } from "./routes/classificationData"
 import { getSyncBounds } from "./routes/syncBounds"
 import { activeJobs } from "../lib/jobs/activeJobs"
 import { handleUpdateBags } from "./routes/bagFells"
+import { authMiddleware } from "../lib/authMiddleware"
 
 const router = Router()
 
-// User selection middleware
-router.use(async (req, res, next) => {
-  let user: User
-  try {
-    const sessionId = req.headers["x-session-id"] as string
-    user = await getUserFromSessionId(sessionId)
-  } catch (err) {
-    console.log(err)
-    if (err instanceof DrizzleQueryError) {
-      return res.status(500).json({ error: "Internal server error" })
-    }
-    return res.status(401).json({ error: "Unauthorised user" })
-  }
-  res.locals.user = user
-  next()
-})
+router.use(authMiddleware)
 
 // All routes below
 router.post("/update-activities", (req, res) => {
-  if (activeJobs.has(res.locals.user.session_id)) {
+  if (activeJobs.has(res.locals.user.clerk_id)) {
     return res
       .status(409)
       .json({ error: "This user is already running an update job" })
   }
 
-  activeJobs.set(res.locals.user.session_id, { status: "running" })
+  activeJobs.set(res.locals.user.clerk_id, { status: "running" })
 
   res.status(202).json({ message: "Successfully started updating activities" })
 
@@ -48,7 +31,7 @@ router.post("/update-activities", (req, res) => {
 })
 router.post("/update-bags", handleUpdateBags)
 router.get("/update-activities/status", (req, res) => {
-  const job = activeJobs.get(res.locals.user.session_id)
+  const job = activeJobs.get(res.locals.user.clerk_id)
   res.json({ status: job?.status ?? "idle" })
 })
 router.get("/user", getUser)

@@ -1,18 +1,13 @@
 import { db } from "../.."
 import { eq } from "drizzle-orm"
-import { User, activeUsers } from "../../schema/users"
+import { User, users } from "../../schema/users"
 
-export async function getUserFromSessionId(sessionId: string): Promise<User> {
+export async function getUserFromClerkId(clerkId: string): Promise<User | null> {
   const result = await db
     .select()
-    .from(activeUsers)
-    .where(eq(activeUsers.session_id, sessionId))
+    .from(users)
+    .where(eq(users.clerk_id, clerkId))
     .limit(1)
 
-  if (result.length == 0) {
-    console.log(`No user found with sessionId: ${sessionId}`)
-    throw Error("No user found with that sessionId")
-  }
-
-  return result[0]
+  return result[0] ?? null
 }

@@ -1,4 +1,5 @@
 import { Divider } from "@/components/utils/Divider"
+import { OfflineModeIndicator } from "@/components/OfflineModeIndicator"
 import { Text } from "@/components/utils/Text"
 import { BagsOverTime } from "@/components/visuals/BagsOverTime"
 import { CountryPie } from "@/components/visuals/CountryPie"
@@ -6,18 +7,20 @@ import { FellHeightBoxPlot } from "@/components/visuals/FellHeightBoxPlot"
 import { PopularFells } from "@/components/visuals/PopularFells"
 import { RecentActivity } from "@/components/visuals/RecentActivity"
 import { COLOURS } from "@/constants/colours"
-import { UserContext } from "@/context/UserContext"
-import { useContext } from "react"
+import { useUser } from "@clerk/expo"
 import { ScrollView, StyleSheet } from "react-native"
 
 export default function BagsScreen() {
-  const { user } = useContext(UserContext)
+  const { user } = useUser()
 
   return (
     <ScrollView
       style={styles.scrollView}
       contentContainerStyle={styles.container}>
-      <Text style={styles.text}>Welcome, {user?.name}</Text>
+      <OfflineModeIndicator />
+      <Text style={styles.text}>
+        Welcome, {user?.firstName ?? user?.username ?? "Runner"}
+      </Text>
       <RecentActivity />
       <Divider />
       <CountryPie />

@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COLOURS.background || "#F3F4F6",
+    backgroundColor: COLOURS.background,
   },
   emptyText: {
     fontSize: 16,
@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
     top: 50,
     left: 20,
     right: 20,
-    backgroundColor: COLOURS.card || "#FFFFFF",
+    backgroundColor: COLOURS.card,
     borderRadius: 12,
     justifyContent: "center",
     elevation: 6,

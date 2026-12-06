@@ -11,11 +11,7 @@ function requireEnvVar(key: string) {
 }
 
 export const ENV = Object.freeze({
-  clientId: requireEnvVar("CLIENT_ID"),
-  clientSecret: requireEnvVar("CLIENT_SECRET"),
   databaseUrl: requireEnvVar("DATABASE_URL"),
-  encryptionKey: requireEnvVar("ENCRYPTION_KEY"),
-  serverUrl: requireEnvVar("SERVER_URL"),
   seedDbFileName: requireEnvVar("SEED_DB_FILE_NAME"),
-  webCallbackUrl: requireEnvVar("WEB_CALLBACK_URL"),
+  clerkSecretKey: requireEnvVar("CLERK_SECRET_KEY"),
 })

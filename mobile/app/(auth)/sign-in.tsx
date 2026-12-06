@@ -1,50 +1,50 @@
-import { UserContext } from "@/context/UserContext"
-import { useApi } from "@/hooks/useApi"
-import { SERVER_URL } from "@/services/strava/constants"
-import { Redirect, useLocalSearchParams } from "expo-router"
-import * as WebBrowser from "expo-web-browser"
-import { useContext, useEffect, useState } from "react"
-import { Button, Platform, Text, View } from "react-native"
+import { useAuth, useSSO } from "@clerk/expo"
+import * as AuthSession from "expo-auth-session"
+import { Redirect } from "expo-router"
+import { useState } from "react"
+import { Button, Text, View } from "react-native"
 
 export default function SignInScreen() {
-  const { user, setUser } = useContext(UserContext)
-  const { sessionId, name } = useLocalSearchParams()
+  const { isSignedIn } = useAuth()
+  const { startSSOFlow } = useSSO()
   const [error, setError] = useState("")
-  const { request } = useApi()
+  const [isLoading, setIsLoading] = useState(false)
 
   async function handleLogin() {
+    if (isLoading) return
+    setIsLoading(true)
     setError("")
     try {
-      const res = await request<{ url: string }>({
-        url: `${SERVER_URL}/auth/url?platform=${Platform.OS === "web" ? "web" : "mobile"}`,
+      const { createdSessionId, setActive } = await startSSOFlow({
+        strategy: "oauth_custom_strava" as never,
+        redirectUrl: AuthSession.makeRedirectUri({
+          scheme: "fellcounter",
+          path: "callback",
+        }),
       })
-
-      if (Platform.OS === "web") {
-        window.location.href = res.url // full redirect on web
+      if (createdSessionId && setActive) {
+        await setActive({ session: createdSessionId })
       } else {
-        await WebBrowser.openAuthSessionAsync(res.url, "fellcounter://callback")
+        setError("Strava sign-in was not completed")
       }
     } catch (err) {
       console.error(err)
       setError("Login failed")
+    } finally {
+      setIsLoading(false)
     }
   }
 
-  useEffect(() => {
-    if (sessionId) {
-      setUser({
-        sessionId: sessionId as string,
-        name: name as string,
-      })
-    }
-  }, [sessionId])
-
-  if (user) return <Redirect href={"/"} />
+  if (isSignedIn) return <Redirect href={"/"} />
 
   return (
     <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
       {error && <Text>Error: {error}</Text>}
-      <Button title='Login with Strava' onPress={handleLogin} />
+      <Button
+        title={isLoading ? "Opening Strava…" : "Login with Strava"}
+        onPress={handleLogin}
+        disabled={isLoading}
+      />
     </View>
   )
 }

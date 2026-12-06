@@ -1,11 +1,11 @@
-import React, { useContext } from "react"
+import React from "react"
 import { Redirect, Stack } from "expo-router"
-import { UserContext } from "@/context/UserContext"
+import { useAuth } from "@clerk/expo"
 
 export default function TabLayout() {
-  const { user } = useContext(UserContext)
+  const { isSignedIn } = useAuth()
 
-  if (user?.sessionId) {
+  if (isSignedIn) {
     return <Redirect href={"/"} />
   }
 

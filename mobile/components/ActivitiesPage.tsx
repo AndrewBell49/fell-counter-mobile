@@ -23,6 +23,7 @@ import {
 } from "@/components/activityTab/types"
 import { getActivityEmptyMessage } from "@/components/activityTab/utils"
 import { Divider } from "./utils/Divider"
+import { OfflineModeIndicator } from "./OfflineModeIndicator"
 
 const PAGE_SIZE = 15
 
@@ -219,12 +220,15 @@ export default function ActivitiesPage() {
           </>
         )}
         ListHeaderComponent={
-          <SearchFilterBar
-            onPress={() => setFilterModalVisible(true)}
-            activeFilterCount={activeFilterCount}
-            hasActiveSearch={Boolean(appliedFilters.search.trim())}
-            searchTerm={appliedFilters.search.trim()}
-          />
+          <View style={styles.listHeader}>
+            <OfflineModeIndicator />
+            <SearchFilterBar
+              onPress={() => setFilterModalVisible(true)}
+              activeFilterCount={activeFilterCount}
+              hasActiveSearch={Boolean(appliedFilters.search.trim())}
+              searchTerm={appliedFilters.search.trim()}
+            />
+          </View>
         }
         contentContainerStyle={styles.listContent}
         onEndReached={handleEndReached}
@@ -282,6 +286,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingTop: 10,
     paddingBottom: 16,
+  },
+  listHeader: {
+    gap: 10,
   },
   footerLoading: {
     paddingVertical: 16,

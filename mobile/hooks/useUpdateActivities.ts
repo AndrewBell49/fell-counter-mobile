@@ -41,8 +41,11 @@ export function useUpdateActivities() {
       if (res.status === "running") {
         setTimeout(pollStatus, POLL_INTERVAL_MS)
       } else if (res.status === "failed") {
-        setError("Update failed")
-        setStatus("failed")
+        // A server-side Strava failure (including a 429 rate limit) must not
+        // strand the app on the loading screen. Keep the existing local data
+        // available and let the next app refresh retry the sync.
+        setError("Update failed; using offline data")
+        handleOfflineFallback()
       }
     } catch {
       handleOfflineFallback()

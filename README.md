@@ -41,12 +41,16 @@ Server records have `updated_at` and `active` fields.  The API uses them to send
 
 ## Authentication and request boundary
 
-1. `mobile/app/(auth)/sign-in.tsx` requests `GET /auth/url` and opens Strava OAuth in an Expo auth session (or redirects the browser on web).
-2. `backend/auth/handlers.ts` exchanges the OAuth code, encrypts the Strava access and refresh tokens, creates a UUID session ID, persists the user, and redirects to `fellcounter://callback` (or `WEB_CALLBACK_URL`).
-3. The callback route forwards the session ID to sign-in, which stores `sessionId` and the display name with `services/storage/storage.ts`.
-4. `UserContext` sends `x-session-id` on API requests.  `backend/strava/index.ts` resolves that session to a user before all `/strava/*` endpoints.  It also performs a session validation request when a stored session is restored.
+1. `ClerkProvider` uses Clerk's Expo Secure Store token cache. `sign-in.tsx` starts the `oauth_custom_strava` SSO strategy using the `fellcounter` deep-link scheme.
+2. `useApi` obtains the current Clerk session JWT and sends it as `Authorization: Bearer <token>` on every API request.
+3. `backend/lib/authMiddleware.ts` verifies the JWT, finds the Clerk user's linked Strava account, and just-in-time creates the local user record using the numeric Strava athlete ID. The DB user is attached to `res.locals.user`.
+4. Strava calls retrieve the active `custom_strava` token from Clerk on demand. No Strava token, custom session, or encryption material is persisted locally.
 
-`mobile/hooks/useApi.ts` is the one request wrapper.  It merges session headers, retries network/5xx failures with backoff, and throws `ApiError` for final errors.  Use it for mobile API calls rather than `fetch` directly, except where an intentional exception already exists (currently session validation).
+`mobile/hooks/useApi.ts` is the one request wrapper. It adds Clerk authorization, retries network/5xx failures with backoff, and throws `ApiError` for final errors. Use it for mobile API calls rather than `fetch` directly.
+
+### Clerk custom Strava provider setup
+
+In Clerk Dashboard, create a **Custom OAuth 2.0** provider named `strava`. Configure Strava's authorization, token, and user-info endpoints, with the user-info endpoint set to `https://www.strava.com/api/v3/athlete`. Map `id` as the user ID, `firstname` as first name, `lastname` as last name, and `profile` as picture. Disable required email/phone collection because Strava's athlete payload has no email field. Add the callback URL shown by Clerk to the Strava application, retain refresh-token access in Clerk, and set `CLERK_SECRET_KEY` on the backend plus `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` in the mobile environment.
 
 `mobile/services/strava/constants.ts` currently contains a hard-coded ngrok `SERVER_URL`.  Treat this as development configuration that needs changing for another environment; it is not derived from Expo configuration.
 
@@ -55,7 +59,7 @@ Server records have `updated_at` and `active` fields.  The API uses them to send
 The authenticated tabs mount `useUpdateActivities` in `mobile/app/(app)/(tabs)/_layout.tsx`, so each app entry follows this sequence:
 
 1. `trigger()` first replays queued local bag writes with `flushPendingSync`.
-2. It `POST`s `/strava/update-activities`.  The API creates an in-memory, per-session job and returns `202`; a simultaneous request returns `409`.
+2. It `POST`s `/strava/update-activities`. The API creates an in-memory, per-Clerk-user job and returns `202`; a simultaneous request returns `409`.
 3. The client polls `GET /strava/update-activities/status` every three seconds.  If networking fails at either stage, it changes to `ready` in offline mode and displays the existing SQLite data.
 4. When the job reports `completed`, `updateDatabaseData()` fixes one sync window: `(lastUpdated, currentDate)`.  It concurrently pages the five feeds below, then applies removals before inserts and only then saves `lastUpdated` in device storage.
 
@@ -117,9 +121,9 @@ Jobs are an in-memory `Map` (`backend/lib/jobs/activeJobs.ts`) and are retained 
 | Local persistence contract / native implementation | `mobile/services/db/databaseAdapter.ts`, `mobile/services/db/sqliteAdapter.ts` |
 | SQLite DDL | `mobile/services/db/sqlite/setup.ts` |
 | Local analytics/detail queries | `mobile/services/db/sqlite/visuals/` |
-| API route registration and session middleware | `backend/strava/index.ts` |
+| API route registration and Clerk middleware | `backend/strava/index.ts`, `backend/lib/authMiddleware.ts` |
 | Express setup, JSON/CORS, router mounting | `backend/server.ts` |
-| OAuth callback and token encryption | `backend/auth/handlers.ts`, `backend/auth/encryption.ts` |
+| Clerk-managed Strava token lookup | `backend/strava/identity/tokens.ts` |
 | Postgres schema | `backend/db/schema/` |
 | Incremental query semantics | `backend/db/operations/*/select*.ts` |
 | Strava activity and stream analysis | `backend/strava/routes/updateActivities/` |
@@ -142,16 +146,9 @@ npm install
 npm start
 ```
 
-The backend validates its environment at startup.  Its `.env` needs the values read in `backend/lib/env.ts`:
+The backend validates its environment at startup. Its `.env` needs `DATABASE_URL`, `CLERK_SECRET_KEY`, and `SEED_DB_FILE_NAME`. The old Strava client credentials, encryption key, callback URL, and custom-session settings are no longer used.
 
-- `CLIENT_ID`, `CLIENT_SECRET` — Strava OAuth app credentials
-- `DATABASE_URL` — Postgres connection URL
-- `ENCRYPTION_KEY` — key for Strava token encryption
-- `SERVER_URL` — externally reachable backend URL used as the OAuth redirect base
-- `WEB_CALLBACK_URL` — web OAuth callback target
-- `SEED_DB_FILE_NAME` — required by the current environment loader/seed tooling
-
-For a device build, update the mobile `SERVER_URL` to the reachable backend/tunnel URL and ensure Strava is configured with `${SERVER_URL}/auth/callback`.  `npm run dev` starts the server and an ngrok tunnel together; its generated tunnel URL will not automatically update the hard-coded mobile URL or the backend OAuth redirect configuration.
+Set `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` in `mobile/.env`. For a device build, update the mobile `SERVER_URL` to the reachable backend/tunnel URL. `npm run dev` starts the server and an ngrok tunnel together; its generated tunnel URL will not automatically update the hard-coded mobile URL.
 
 Useful commands:
 
@@ -169,6 +166,6 @@ There is no automated test suite configured yet (`backend`'s `test` script is a 
 - For a new synced entity, make the server schema/operation update `updated_at`, add an authenticated paged delta route, add the SQLite table/migration and adapter methods, fetch it in `useUpdateActivities`, and consume it only through the adapter.
 - For an API contract change, update both the backend route and the matching types/callers in `mobile/services/strava/`.  Field names intentionally follow database-style snake case across this boundary.
 - For a new chart or local screen, prefer a narrow query in `mobile/services/db/sqlite/visuals/` over re-implementing joins in a component.
-- For authentication changes, preserve the deep-link redirect, secure storage, and `x-session-id` server middleware as one flow.
-- Do not expose decrypted Strava tokens to the client.  Token refresh belongs in `backend/strava/identity/tokens.ts`.
+- For authentication changes, preserve the Clerk deep-link redirect, Secure Store token cache, and bearer-token middleware as one flow.
+- Do not expose Strava tokens to the client. Clerk manages refresh tokens; `backend/strava/identity/tokens.ts` only retrieves the current access token server-side.
 - Treat the shared reference tables as globally scoped and activities/bags as user scoped.  Forgetting the user filter in a data route is a privacy bug.
