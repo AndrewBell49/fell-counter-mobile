@@ -2,8 +2,9 @@ import { and, gte, gt, lt } from "drizzle-orm"
 import { db } from "../.."
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
 import {
-  activeClassifications,
-  inactiveClassifications,
+  classifications,
+  isActiveClassification,
+  isInactiveClassification,
 } from "../../schema/classifications"
 
 export async function getAllActiveClassifications(
@@ -13,41 +14,41 @@ export async function getAllActiveClassifications(
 ) {
   return await db
     .selectDistinct({
-      id: activeClassifications.id,
-      name: activeClassifications.name,
-      description: activeClassifications.description,
+      id: classifications.id,
+      name: classifications.name,
+      description: classifications.description,
     })
-    .from(activeClassifications)
+    .from(classifications)
     .where(
       and(
-        gte(activeClassifications.updated_at, startDate),
-        lt(activeClassifications.updated_at, endDate),
-        page ? gt(activeClassifications.id, page) : undefined,
+        isActiveClassification,
+        gte(classifications.updated_at, startDate),
+        lt(classifications.updated_at, endDate),
+        page !== undefined ? gt(classifications.id, page) : undefined,
       ),
     )
-    .orderBy(activeClassifications.id)
+    .orderBy(classifications.id)
     .limit(ROW_RETURN_LIMIT)
 }
 
-export async function getAllInactiveClassifications(
+export async function getAllInactiveClassificationIds(
   page: number | undefined,
   startDate: Date,
   endDate: Date,
 ) {
   return await db
     .selectDistinct({
-      id: inactiveClassifications.id,
-      name: inactiveClassifications.name,
-      description: inactiveClassifications.description,
+      id: classifications.id,
     })
-    .from(inactiveClassifications)
+    .from(classifications)
     .where(
       and(
-        gte(inactiveClassifications.updated_at, startDate),
-        lt(inactiveClassifications.updated_at, endDate),
-        page ? gt(inactiveClassifications.id, page) : undefined,
+        isInactiveClassification,
+        gte(classifications.updated_at, startDate),
+        lt(classifications.updated_at, endDate),
+        page !== undefined ? gt(classifications.id, page) : undefined,
       ),
     )
-    .orderBy(inactiveClassifications.id)
+    .orderBy(classifications.id)
     .limit(ROW_RETURN_LIMIT)
 }

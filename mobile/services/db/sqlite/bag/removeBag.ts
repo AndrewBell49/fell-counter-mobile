@@ -1,8 +1,6 @@
 import { chunkArray } from "../chunk"
-import { DB_TYPE } from "../constants"
+import { DB_TYPE, SQLITE_MAX_VARIABLES } from "../constants"
 import { requireDb } from "../setup"
-
-const SQLITE_MAX_VARIABLES = 999
 
 export async function removeBags(db: DB_TYPE, bagIds: number[] | number) {
   requireDb(db)

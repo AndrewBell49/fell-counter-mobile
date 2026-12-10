@@ -1,10 +1,9 @@
 import { chunkArray } from "../chunk"
-import { DB_TYPE } from "../constants"
+import { DB_TYPE, SQLITE_MAX_VARIABLES } from "../constants"
 import { Fell } from "../schema"
 import { requireDb } from "../setup"
 
-const SQLITE_MAX_VARIABLES = 999
-const COLUMNS_PER_ROW = 6 // id, name, elevation, latitude, longitude, country
+const COLUMNS_PER_ROW = 8 // id, name, elevation, latitude, longitude, country, trig, trig_attached
 const MAX_ROWS_PER_CHUNK = Math.floor(SQLITE_MAX_VARIABLES / COLUMNS_PER_ROW)
 
 export async function insertFells(db: DB_TYPE, fells: Fell[] | Fell) {
@@ -13,7 +12,7 @@ export async function insertFells(db: DB_TYPE, fells: Fell[] | Fell) {
   if (items.length === 0) return
 
   for (const chunk of chunkArray(items, MAX_ROWS_PER_CHUNK)) {
-    const placeholders = chunk.map(() => `(?, ?, ?, ?, ?, ?)`).join(", ")
+    const placeholders = chunk.map(() => `(?, ?, ?, ?, ?, ?, ?, ?)`).join(", ")
     const values = chunk.flatMap((f) => [
       f.id,
       f.name,
@@ -21,11 +20,21 @@ export async function insertFells(db: DB_TYPE, fells: Fell[] | Fell) {
       f.latitude,
       f.longitude,
       f.country,
+      f.trig ? 1 : 0,
+      f.trig_attached ? 1 : 0,
     ])
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO fells (id, name, elevation, latitude, longitude, country)
-       VALUES ${placeholders}`,
+      `INSERT INTO fells (id, name, elevation, latitude, longitude, country, trig, trig_attached)
+       VALUES ${placeholders}
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         elevation = excluded.elevation,
+         latitude = excluded.latitude,
+         longitude = excluded.longitude,
+         country = excluded.country,
+         trig = excluded.trig,
+         trig_attached = excluded.trig_attached`,
       values,
     )
   }

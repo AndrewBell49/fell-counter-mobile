@@ -1,4 +1,7 @@
-import { saveAndGetActivityInfo } from "./activityInfo"
+import {
+  saveAndGetActivityInfo,
+  updateActivityDescription,
+} from "./activityInfo"
 import { saveBagsFromActivity } from "./activityBags"
 import { getAllUncheckedActivities } from "../../../db/operations/activities/selectActivity"
 import { getError } from "../../../lib/errors/errorMessage"
@@ -38,6 +41,8 @@ export async function updateActivities(user: User) {
         }),
       )
     }
+
+    updateActivityDescription(user)
 
     activeJobs.set(user.clerk_id, { status: "completed" })
   } catch (err) {

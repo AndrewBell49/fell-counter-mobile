@@ -1,27 +1,27 @@
 import { RequestFn } from "@/hooks/useApi"
 import { SERVER_URL } from "./constants"
 
-interface UpdateSchema<T> {
+interface UpdateSchema<T, R> {
   items: T[]
-  removed_items: T[]
+  removed_items: R[]
   finished: boolean
   nextCursor: number | null
 }
 
-export async function getUpdateData<T>(
+export async function getUpdateData<T, R>(
   name: string,
   lastUpdated: Date | null,
   currentDate: Date,
   request: RequestFn,
-): Promise<{ items: T[]; removedItems: T[] }> {
+): Promise<{ items: T[]; removedItems: R[] }> {
   const items: T[] = []
-  const removedItems: T[] = []
+  const removedItems: R[] = []
 
   let cursorId = 0
   let dataToCome = true
 
   while (dataToCome) {
-    const data = await request<UpdateSchema<T>>({
+    const data = await request<UpdateSchema<T, R>>({
       url: `${SERVER_URL}/strava/${name}-data/${cursorId}?currentDate=${currentDate.getTime()}&lastUpdated=${lastUpdated?.getTime() ?? ""}`,
     })
 

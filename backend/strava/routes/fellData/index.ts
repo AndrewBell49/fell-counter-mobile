@@ -1,6 +1,6 @@
 import { Request, Response } from "express"
 import {
-  getAllInactiveUserFells,
+  getAllInactiveUserFellIds,
   getAllActiveUserFells,
 } from "../../../db/operations/fells/selectFell"
 import { getIntParam, getNullOrDateParam } from "../params"
@@ -30,12 +30,14 @@ export async function getFellData(req: Request, res: Response) {
     currentDate,
   )
 
-  const removedFells = await getAllInactiveUserFells(
-    res.locals.user.id,
-    page,
-    lastUpdated,
-    currentDate,
-  )
+  const removedFells = (
+    await getAllInactiveUserFellIds(
+      res.locals.user.id,
+      page,
+      lastUpdated,
+      currentDate,
+    )
+  ).map((fell) => fell.id)
 
   const finished =
     fells.length < ROW_RETURN_LIMIT && removedFells.length < ROW_RETURN_LIMIT
@@ -45,7 +47,7 @@ export async function getFellData(req: Request, res: Response) {
       ? null
       : Math.max(
           ...fells.map((f) => f.id),
-          ...removedFells.map((f) => f.id),
+          ...removedFells.map((f) => f),
           page ?? 0,
         )
 

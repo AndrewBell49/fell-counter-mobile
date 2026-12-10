@@ -1,9 +1,8 @@
 import { chunkArray } from "../chunk"
-import { DB_TYPE } from "../constants"
+import { DB_TYPE, SQLITE_MAX_VARIABLES } from "../constants"
 import { PendingSync } from "../schema"
 import { requireDb } from "../setup"
 
-const SQLITE_MAX_VARIABLES = 999
 const COLUMNS_PER_ROW = 3 // action, payload, created_at
 const MAX_ROWS_PER_CHUNK = Math.floor(SQLITE_MAX_VARIABLES / COLUMNS_PER_ROW)
 

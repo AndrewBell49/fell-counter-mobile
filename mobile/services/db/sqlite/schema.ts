@@ -5,6 +5,19 @@ export interface Fell {
   latitude: number
   longitude: number
   country: string
+  trig: boolean
+  trig_attached: boolean
+}
+
+export interface Trig {
+  fell_id: number
+  trigpointing_id: number
+  waypoint: string | null
+  category_code: string | null
+  condition: string | null
+  county: string | null
+  town: string | null
+  approximate_elevation: boolean
 }
 
 export interface Classification {

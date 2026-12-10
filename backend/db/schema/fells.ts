@@ -5,9 +5,8 @@ import {
   real,
   timestamp,
   boolean,
-  pgView,
 } from "drizzle-orm/pg-core"
-import { eq } from "drizzle-orm"
+import { eq, exists } from "drizzle-orm"
 import { db } from ".."
 
 export const fells = pgTable("fells", {
@@ -17,6 +16,8 @@ export const fells = pgTable("fells", {
   latitude: real().notNull(),
   longitude: real().notNull(),
   country: text().notNull(),
+  trig: boolean().notNull(),
+  trig_attached: boolean().notNull(),
   updated_at: timestamp().notNull().defaultNow(),
   active: boolean().notNull().default(true),
 })
@@ -24,10 +25,5 @@ export const fells = pgTable("fells", {
 export type Fell = typeof fells.$inferSelect
 export type NewFell = typeof fells.$inferInsert
 
-export const activeFells = pgView("active_fells").as(
-  db.select().from(fells).where(eq(fells.active, true)),
-)
-
-export const inactiveFells = pgView("inactive_fells").as(
-  db.select().from(fells).where(eq(fells.active, false)),
-)
+export const isActiveFell = eq(fells.active, true)
+export const isInactiveFell = eq(fells.active, false)

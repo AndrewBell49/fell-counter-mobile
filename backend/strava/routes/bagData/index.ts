@@ -1,7 +1,7 @@
 import { Request, Response } from "express"
 import {
   getAllActiveBags,
-  getAllInactiveBags,
+  getAllInactiveBagIds,
 } from "../../../db/operations/bags/selectBag"
 import { getIntParam, getNullOrDateParam } from "../params"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
@@ -30,10 +30,13 @@ export async function getBagData(req: Request, res: Response) {
   })
 
   const removedBags = (
-    await getAllInactiveBags(res.locals.user.id, page, lastUpdated, currentDate)
-  ).map((bag) => {
-    return { ...bag, bag_date: bag.bag_date.getTime() }
-  })
+    await getAllInactiveBagIds(
+      res.locals.user.id,
+      page,
+      lastUpdated,
+      currentDate,
+    )
+  ).map((bag) => bag.id)
 
   const finished =
     bags.length < ROW_RETURN_LIMIT && removedBags.length < ROW_RETURN_LIMIT
@@ -43,7 +46,7 @@ export async function getBagData(req: Request, res: Response) {
       ? null
       : Math.max(
           ...bags.map((b) => b.id),
-          ...removedBags.map((b) => b.id),
+          ...removedBags.map((b) => b),
           page ?? 0,
         )
 

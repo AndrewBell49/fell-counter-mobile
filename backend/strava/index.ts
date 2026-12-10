@@ -4,6 +4,7 @@ import { getUser } from "./routes/user/index"
 import { getBagData } from "./routes/bagData"
 import { getActivityData } from "./routes/activityData"
 import { getFellData } from "./routes/fellData"
+import { getTrigData } from "./routes/trigData"
 import { getFellClassificationData } from "./routes/fellClassificationData"
 import { getClassificationData } from "./routes/classificationData"
 import { getSyncBounds } from "./routes/syncBounds"
@@ -39,6 +40,7 @@ router.get("/sync-bounds", getSyncBounds)
 router.get("/bag-data/:page", getBagData)
 router.get("/activity-data/:page", getActivityData)
 router.get("/fell-data/:page", getFellData)
+router.get("/trig-data/:page", getTrigData)
 router.get("/fell-classification-data/:page", getFellClassificationData)
 router.get("/classification-data/:page", getClassificationData)
 

@@ -1,9 +1,25 @@
 import { db } from "../.."
-import { between, and, eq, inArray, gte, gt, lt, or } from "drizzle-orm"
+import {
+  between,
+  and,
+  eq,
+  inArray,
+  gte,
+  gt,
+  lt,
+  or,
+  not,
+  exists,
+} from "drizzle-orm"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
-import { Fell, activeFells, inactiveFells } from "../../schema/fells"
-import { activeBags } from "../../schema/bags"
-import { activeFellClassifications } from "../../schema/fellClassifications"
+import { Fell, fells, isActiveFell, isInactiveFell } from "../../schema/fells"
+import { bags, isActiveBag } from "../../schema/bags"
+import {
+  fellClassifications,
+  isActiveFellClassification,
+} from "../../schema/fellClassifications"
+import { trigs } from "../../schema/trigs"
+import { isAllowedFell } from "./filterFells"
 
 interface getFellsInRangeParams {
   minLatitude: number
@@ -20,11 +36,12 @@ export async function getFellsInRange({
 }: getFellsInRangeParams): Promise<Fell[]> {
   const result = await db
     .select()
-    .from(activeFells)
+    .from(fells)
     .where(
       and(
-        between(activeFells.latitude, minLatitude, maxLatitude),
-        between(activeFells.longitude, minLongitude, maxLongitude),
+        isActiveFell,
+        between(fells.latitude, minLatitude, maxLatitude),
+        between(fells.longitude, minLongitude, maxLongitude),
       ),
     )
 
@@ -34,8 +51,8 @@ export async function getFellsInRange({
 export async function getFellFromId(fellId: number): Promise<Fell | null> {
   const result = await db
     .select()
-    .from(activeFells)
-    .where(eq(activeFells.id, fellId))
+    .from(fells)
+    .where(and(isActiveFell, eq(fells.id, fellId)))
     .limit(1)
 
   if (result.length == 0) {
@@ -54,111 +71,113 @@ export async function getAllActiveUserFells(
 ) {
   // Every fell that has a classification — public reference data, same for all users
   const classifiedFellsSubquery = db
-    .selectDistinct({ fell_id: activeFellClassifications.fell_id })
-    .from(activeFellClassifications)
+    .selectDistinct({ fell_id: fellClassifications.fell_id })
+    .from(fellClassifications)
+    .where(isActiveFellClassification)
 
   // Fells this user has ever bagged
   const baggedFellsSubquery = db
-    .selectDistinct({ fell_id: activeBags.fell_id })
-    .from(activeBags)
-    .where(eq(activeBags.user_id, userId))
+    .selectDistinct({ fell_id: bags.fell_id })
+    .from(bags)
+    .where(and(isActiveBag, eq(bags.user_id, userId)))
 
   // Fells newly bagged since last sync
   const newlyBaggedSubquery = db
-    .selectDistinct({ fell_id: activeBags.fell_id })
-    .from(activeBags)
+    .selectDistinct({ fell_id: bags.fell_id })
+    .from(bags)
     .where(
       and(
-        eq(activeBags.user_id, userId),
-        gte(activeBags.updated_at, startDate),
-        lt(activeBags.updated_at, endDate),
+        isActiveBag,
+        eq(bags.user_id, userId),
+        gte(bags.updated_at, startDate),
+        lt(bags.updated_at, endDate),
       ),
     )
 
   // Fells newly classified since last sync (just added to a named list)
   const newlyClassifiedSubquery = db
-    .selectDistinct({ fell_id: activeFellClassifications.fell_id })
-    .from(activeFellClassifications)
+    .selectDistinct({ fell_id: fellClassifications.fell_id })
+    .from(fellClassifications)
     .where(
       and(
-        gte(activeFellClassifications.updated_at, startDate),
-        lt(activeFellClassifications.updated_at, endDate),
+        isActiveFellClassification,
+        gte(fellClassifications.updated_at, startDate),
+        lt(fellClassifications.updated_at, endDate),
       ),
     )
 
   const result = await db
     .select({
-      id: activeFells.id,
-      name: activeFells.name,
-      elevation: activeFells.elevation,
-      latitude: activeFells.latitude,
-      longitude: activeFells.longitude,
-      country: activeFells.country,
+      id: fells.id,
+      name: fells.name,
+      elevation: fells.elevation,
+      latitude: fells.latitude,
+      longitude: fells.longitude,
+      country: fells.country,
+      trig: fells.trig,
+      trig_attached: fells.trig_attached,
     })
-    .from(activeFells)
+    .from(fells)
     .where(
       and(
+        isActiveFell,
         // In scope: either classified (public) or bagged by this user
         or(
-          inArray(activeFells.id, classifiedFellsSubquery),
-          inArray(activeFells.id, baggedFellsSubquery),
+          inArray(fells.id, classifiedFellsSubquery),
+          inArray(fells.id, baggedFellsSubquery),
         ),
         // Delta: something about this fell actually changed/became relevant
         or(
-          and(
-            gte(activeFells.updated_at, startDate),
-            lt(activeFells.updated_at, endDate),
-          ),
-          inArray(activeFells.id, newlyBaggedSubquery),
-          inArray(activeFells.id, newlyClassifiedSubquery),
+          and(gte(fells.updated_at, startDate), lt(fells.updated_at, endDate)),
+          inArray(fells.id, newlyBaggedSubquery),
+          inArray(fells.id, newlyClassifiedSubquery),
         ),
-        page ? gt(activeFells.id, page) : undefined,
+        // If it is a trig, it must be a Pillar
+        isAllowedFell,
+        page !== undefined ? gt(fells.id, page) : undefined,
       ),
     )
-    .orderBy(activeFells.id)
+    .orderBy(fells.id)
     .limit(ROW_RETURN_LIMIT)
 
   return result
 }
 
 // get inactive fells that are either classified or bagged by this user
-export async function getAllInactiveUserFells(
+export async function getAllInactiveUserFellIds(
   userId: number,
   page: number | undefined,
   startDate: Date,
   endDate: Date,
 ) {
   const classifiedFellsSubquery = db
-    .selectDistinct({ fell_id: activeFellClassifications.fell_id })
-    .from(activeFellClassifications)
+    .selectDistinct({ fell_id: fellClassifications.fell_id })
+    .from(fellClassifications)
+    .where(isActiveFellClassification)
 
   const baggedFellsSubquery = db
-    .selectDistinct({ fell_id: activeBags.fell_id })
-    .from(activeBags)
-    .where(eq(activeBags.user_id, userId))
+    .selectDistinct({ fell_id: bags.fell_id })
+    .from(bags)
+    .where(and(isActiveBag, eq(bags.user_id, userId)))
 
   const result = await db
     .select({
-      id: inactiveFells.id,
-      name: inactiveFells.name,
-      elevation: inactiveFells.elevation,
-      latitude: inactiveFells.latitude,
-      longitude: inactiveFells.longitude,
-      country: inactiveFells.country,
+      id: fells.id,
     })
-    .from(inactiveFells)
+    .from(fells)
     .where(
       and(
+        isInactiveFell,
         or(
-          inArray(inactiveFells.id, classifiedFellsSubquery),
-          inArray(inactiveFells.id, baggedFellsSubquery),
+          inArray(fells.id, classifiedFellsSubquery),
+          inArray(fells.id, baggedFellsSubquery),
         ),
-        gte(inactiveFells.updated_at, startDate),
-        lt(inactiveFells.updated_at, endDate),
-        page ? gt(inactiveFells.id, page) : undefined,
+        gte(fells.updated_at, startDate),
+        lt(fells.updated_at, endDate),
+        page !== undefined ? gt(fells.id, page) : undefined,
       ),
     )
-    .orderBy(inactiveFells.id)
+    .orderBy(fells.id)
     .limit(ROW_RETURN_LIMIT)
 
   return result
