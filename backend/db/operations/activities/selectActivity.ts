@@ -1,11 +1,10 @@
 import { db } from "../.."
 import { eq, min, max, and, isNull, gte, gt, lt } from "drizzle-orm"
-import {
-  activeActivities,
-  inactiveActivities,
-  Activity,
-} from "../../schema/activities"
+import { activities, Activity } from "../../schema/activities"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
+
+const isActiveActivity = eq(activities.active, true)
+const isInactiveActivity = eq(activities.active, false)
 
 interface GetMinMaxActivityDateParams {
   maxDate: Date
@@ -17,11 +16,11 @@ export async function getMinMaxActivityDate(
 ): Promise<GetMinMaxActivityDateParams> {
   const result = await db
     .select({
-      minDate: min(activeActivities.start_date),
-      maxDate: max(activeActivities.start_date),
+      minDate: min(activities.start_date),
+      maxDate: max(activities.start_date),
     })
-    .from(activeActivities)
-    .where(eq(activeActivities.user_id, userId))
+    .from(activities)
+    .where(and(isActiveActivity, eq(activities.user_id, userId)))
 
   // default to the most extreme, if no activities found
   if (result.length == 0) {
@@ -42,34 +41,34 @@ export async function getAllActiveActivities(
 ) {
   return await db
     .select({
-      id: activeActivities.id,
-      name: activeActivities.name,
-      description: activeActivities.description,
-      distance: activeActivities.distance,
-      elapsed_time: activeActivities.elapsed_time,
-      elevation: activeActivities.elevation,
-      sport: activeActivities.sport,
-      moving_time: activeActivities.moving_time,
-      start_date: activeActivities.start_date,
-      average_speed: activeActivities.average_speed,
-      max_speed: activeActivities.max_speed,
-      summary_polyline: activeActivities.summary_polyline,
+      id: activities.id,
+      name: activities.name,
+      description: activities.description,
+      distance: activities.distance,
+      elapsed_time: activities.elapsed_time,
+      elevation: activities.elevation,
+      sport: activities.sport,
+      moving_time: activities.moving_time,
+      start_date: activities.start_date,
+      average_speed: activities.average_speed,
+      max_speed: activities.max_speed,
+      summary_polyline: activities.summary_polyline,
     })
-    .from(activeActivities)
+    .from(activities)
     .where(
       and(
-        eq(activeActivities.user_id, userId),
-        eq(activeActivities.active, true),
-        gte(activeActivities.updated_at, startDate),
-        lt(activeActivities.updated_at, endDate),
-        page ? gt(activeActivities.id, page) : undefined,
+        isActiveActivity,
+        eq(activities.user_id, userId),
+        gte(activities.updated_at, startDate),
+        lt(activities.updated_at, endDate),
+        page !== undefined ? gt(activities.id, page) : undefined,
       ),
     )
-    .orderBy(activeActivities.id)
+    .orderBy(activities.id)
     .limit(ROW_RETURN_LIMIT)
 }
 
-export async function getAllInactiveActivities(
+export async function getAllInactiveActivityIds(
   userId: number,
   page: number | undefined,
   startDate: Date,
@@ -77,29 +76,19 @@ export async function getAllInactiveActivities(
 ) {
   const result = await db
     .select({
-      id: inactiveActivities.id,
-      name: inactiveActivities.name,
-      description: inactiveActivities.description,
-      distance: inactiveActivities.distance,
-      elapsed_time: inactiveActivities.elapsed_time,
-      elevation: inactiveActivities.elevation,
-      sport: inactiveActivities.sport,
-      moving_time: inactiveActivities.moving_time,
-      start_date: inactiveActivities.start_date,
-      average_speed: inactiveActivities.average_speed,
-      max_speed: inactiveActivities.max_speed,
-      summary_polyline: inactiveActivities.summary_polyline,
+      id: activities.id,
     })
-    .from(inactiveActivities)
+    .from(activities)
     .where(
       and(
-        eq(inactiveActivities.user_id, userId),
-        gte(inactiveActivities.updated_at, startDate),
-        lt(inactiveActivities.updated_at, endDate),
-        page ? gt(inactiveActivities.id, page) : undefined,
+        isInactiveActivity,
+        eq(activities.user_id, userId),
+        gte(activities.updated_at, startDate),
+        lt(activities.updated_at, endDate),
+        page !== undefined ? gt(activities.id, page) : undefined,
       ),
     )
-    .orderBy(inactiveActivities.id)
+    .orderBy(activities.id)
     .limit(ROW_RETURN_LIMIT)
 
   return result
@@ -110,11 +99,29 @@ export async function getAllUncheckedActivities(
 ): Promise<Activity[]> {
   const result = await db
     .select()
-    .from(activeActivities)
+    .from(activities)
     .where(
       and(
-        eq(activeActivities.user_id, userId),
-        isNull(activeActivities.checked_date),
+        isActiveActivity,
+        eq(activities.user_id, userId),
+        isNull(activities.checked_date),
+      ),
+    )
+
+  return result
+}
+
+export async function getAllActivitiesNoExtraData(
+  userId: number,
+): Promise<Activity[]> {
+  const result = await db
+    .select()
+    .from(activities)
+    .where(
+      and(
+        isActiveActivity,
+        eq(activities.user_id, userId),
+        eq(activities.extra_data_got, false),
       ),
     )
 

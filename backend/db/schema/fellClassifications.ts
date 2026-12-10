@@ -3,13 +3,11 @@ import {
   pgTable,
   timestamp,
   boolean,
-  pgView,
   primaryKey,
 } from "drizzle-orm/pg-core"
 import { fells } from "./fells"
 import { classifications } from "./classifications"
 import { eq } from "drizzle-orm"
-import { db } from ".."
 
 export const fellClassifications = pgTable(
   "fell_classifications",
@@ -31,20 +29,8 @@ export const fellClassifications = pgTable(
 export type FellClassification = typeof fellClassifications.$inferSelect
 export type NewFellClassification = typeof fellClassifications.$inferInsert
 
-export const activeFellClassifications = pgView(
-  "active_fell_classifications",
-).as(
-  db
-    .select()
-    .from(fellClassifications)
-    .where(eq(fellClassifications.active, true)),
-)
-
-export const inactiveFellClassifications = pgView(
-  "inactive_fell_classifications",
-).as(
-  db
-    .select()
-    .from(fellClassifications)
-    .where(eq(fellClassifications.active, false)),
+export const isActiveFellClassification = eq(fellClassifications.active, true)
+export const isInactiveFellClassification = eq(
+  fellClassifications.active,
+  false,
 )

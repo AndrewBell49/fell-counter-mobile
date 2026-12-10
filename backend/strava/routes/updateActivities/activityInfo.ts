@@ -2,8 +2,12 @@ import axios from "axios"
 import { getAccessTokenFromUser } from "../../identity/tokens"
 import { Activity, NewActivity } from "../../../db/schema/activities"
 import { insertActivity } from "../../../db/operations/activities/insertActivity"
-import { getMinMaxActivityDate } from "../../../db/operations/activities/selectActivity"
+import {
+  getAllActivitiesNoExtraData,
+  getMinMaxActivityDate,
+} from "../../../db/operations/activities/selectActivity"
 import { User } from "../../../db/schema/users"
+import { updateActivity } from "../../../db/operations/activities/updateActivity"
 
 // max per page allowed
 const PER_PAGE = 200
@@ -50,21 +54,6 @@ export async function saveAndGetActivityInfo(user: User) {
     }
 
     for (const data of activities) {
-      let description: string | null = null
-
-      try {
-        const detailRes = await axios.get(
-          `https://www.strava.com/api/v3/activities/${data.id}`,
-          { headers: { Authorization: `Bearer ${accessToken}` } },
-        )
-        description = detailRes.data.description || null
-      } catch (err) {
-        console.warn(
-          `Could not fetch detail for activity ${data.id}. Not inserting`,
-        )
-        return { activityIds, fullRefresh }
-      }
-
       const activity: NewActivity = {
         id: data.id,
         user_id: user.id,
@@ -81,7 +70,6 @@ export async function saveAndGetActivityInfo(user: User) {
         average_speed: data.average_speed,
         max_speed: data.max_speed,
         summary_polyline: data.map?.summary_polyline ?? null,
-        description: description,
       }
 
       console.log(`Inserting activity: ${data.name}`)
@@ -95,4 +83,39 @@ export async function saveAndGetActivityInfo(user: User) {
   }
 
   return { activityIds, fullRefresh }
+}
+
+// Less import data (description), that required one request per activity
+// Can be got in the background and isn't necessary for app functioning
+export async function updateActivityDescription(user: User) {
+  const activities = await getAllActivitiesNoExtraData(user.id)
+  const accessToken = await getAccessTokenFromUser(user)
+
+  for (const activity of activities) {
+    let description: string | null = null
+
+    try {
+      const detailRes = await axios.get(
+        `https://www.strava.com/api/v3/activities/${activity.id}`,
+        { headers: { Authorization: `Bearer ${accessToken}` } },
+      )
+      description = detailRes.data.description || null
+
+      if (description) {
+        console.log(`Found description for: ${activity.name}`)
+      } else {
+        console.log(`No description for: ${activity.name}`)
+      }
+
+      updateActivity(activity.id, {
+        description: description,
+        extra_data_got: true,
+      })
+    } catch (err) {
+      console.warn(
+        `Could not fetch description for activity ${activity.id}. Not inserting`,
+      )
+      return
+    }
+  }
 }

@@ -98,7 +98,7 @@ def main():
                     continue
 
                 if not db.FellAlreadyInDB(peak['name'], peak['ele'], peak['lat'], peak['lon']) \
-                and not db.IsAnotherFellCloseTo(peak['lat'], peak['lon']):
+                and not db.IsAnotherFellCloseTo(peak['lat'], peak['lon'])[0]:
                     db.AddFellToDB(fellID, peak['name'], peak['ele'], peak['lat'], peak['lon'], mapping['country'])
                     fellID += 1
                     added += 1

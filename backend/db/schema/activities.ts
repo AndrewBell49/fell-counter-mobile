@@ -30,6 +30,7 @@ export const activities = pgTable("activities", {
   average_speed: real(),
   max_speed: real(),
   summary_polyline: text(),
+  extra_data_got: boolean().notNull().default(false),
   checked_date: timestamp(),
   updated_at: timestamp().notNull().defaultNow(),
   active: boolean().notNull().default(true),
@@ -38,10 +39,5 @@ export const activities = pgTable("activities", {
 export type Activity = typeof activities.$inferSelect
 export type NewActivity = typeof activities.$inferInsert
 
-export const activeActivities = pgView("active_activities").as(
-  db.select().from(activities).where(eq(activities.active, true)),
-)
-
-export const inactiveActivities = pgView("inactive_activities").as(
-  db.select().from(activities).where(eq(activities.active, false)),
-)
+export const isActiveActivity = eq(activities.active, true)
+export const isInactiveActivity = eq(activities.active, false)

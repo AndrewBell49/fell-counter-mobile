@@ -48,6 +48,8 @@ app-example
 __pycache__/
 *.pyc
 
+.venv/
+
 *.pbf
 *.osm
 osm_data/

@@ -13,7 +13,9 @@ export async function setupDatabase(): Promise<SQLite.SQLiteDatabase> {
       elevation REAL NOT NULL,
       latitude REAL NOT NULL,
       longitude REAL NOT NULL,
-      country TEXT NOT NULL
+      country TEXT NOT NULL,
+      trig INTEGER NOT NULL,
+      trig_attached INTEGER NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS classifications (
@@ -41,6 +43,17 @@ export async function setupDatabase(): Promise<SQLite.SQLiteDatabase> {
       average_speed REAL,
       max_speed REAL,
       summary_polyline TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS trigs (
+      fell_id INTEGER NOT NULL REFERENCES fells(id),
+      trigpointing_id INTEGER NOT NULL PRIMARY KEY ,
+      waypoint TEXT,
+      category_code TEXT,
+      condition TEXT,
+      county TEXT,
+      town TEXT,
+      approximate_elevation INTEGER NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS bags (

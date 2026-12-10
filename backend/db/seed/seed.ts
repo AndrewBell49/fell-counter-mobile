@@ -1,10 +1,11 @@
 import { PgTable } from "drizzle-orm/pg-core"
 import { drizzle } from "drizzle-orm/libsql"
 import { reset } from "drizzle-seed"
-import { getTableName, sql } from "drizzle-orm"
+import { getTableName } from "drizzle-orm"
 
 import { db } from ".."
 import { fells } from "../schema/fells"
+import { trigs } from "../schema/trigs"
 import { fellClassifications } from "../schema/fellClassifications"
 import { classifications } from "../schema/classifications"
 import { ENV } from "../../lib/env"
@@ -25,6 +26,8 @@ const fellsSqlite = sqliteTable("fells", {
   latitude: real().notNull(),
   longitude: real().notNull(),
   country: text(),
+  trig: integer().notNull(),
+  trig_attached: integer().notNull(),
 })
 
 const classificationsSqlite = sqliteTable("classifications", {
@@ -38,11 +41,22 @@ const fellClassificationsSqlite = sqliteTable("fell_classifications", {
   classification_id: integer().notNull(),
 })
 
+const trigsSqlite = sqliteTable("trigs", {
+  fell_id: integer().notNull(),
+  trigpointing_id: integer().notNull(),
+  waypoint: text(),
+  category_code: text(),
+  condition: text(),
+  county: text(),
+  town: text(),
+  approximate_elevation: integer().notNull(),
+})
+
 const BATCH_SIZE = 500
 
 async function seedTable(sqliteTable: SQLiteTable, pgTable: PgTable) {
   const tableName = getTableName(pgTable)
-  const numRows = await seedDb.$count(pgTable)
+  const numRows = await seedDb.$count(sqliteTable)
 
   for (let i = 0; i < numRows; i += BATCH_SIZE) {
     const seedData = await seedDb
@@ -61,11 +75,15 @@ async function seedTable(sqliteTable: SQLiteTable, pgTable: PgTable) {
 
 async function seed() {
   console.log("Resetting database")
-  await reset(db, { fells, classifications, fellClassifications })
+  await reset(db, { fells, trigs, classifications, fellClassifications })
   console.log("Database reset")
 
   await seedTable(fellsSqlite, fells).catch((err) => {
     console.error("Fell seed failed:", err)
+    process.exit(1)
+  })
+  await seedTable(trigsSqlite, trigs).catch((err) => {
+    console.error("Trig seed failed:", err)
     process.exit(1)
   })
   await seedTable(classificationsSqlite, classifications).catch((err) => {

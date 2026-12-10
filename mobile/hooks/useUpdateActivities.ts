@@ -5,6 +5,7 @@ import {
   Classification,
   Fell,
   FellClassification,
+  Trig,
 } from "@/services/db/sqlite/schema"
 import { getItem, saveItem } from "@/services/storage/storage"
 import { SERVER_URL } from "@/services/strava/constants"
@@ -109,31 +110,48 @@ export function useUpdateActivities() {
         return
       }
 
-      let fells, classifications, fellClassifications, activities, bags
+      let fells, trigs, classifications, fellClassifications, activities, bags
       try {
-        ;[fells, classifications, fellClassifications, activities, bags] =
-          await Promise.all([
-            getUpdateData<Fell>("fell", lastUpdated, currentDate, request),
-            getUpdateData<Classification>(
-              "classification",
-              lastUpdated,
-              currentDate,
-              request,
-            ),
-            getUpdateData<FellClassification>(
-              "fell-classification",
-              lastUpdated,
-              currentDate,
-              request,
-            ),
-            getUpdateData<Activity>(
-              "activity",
-              lastUpdated,
-              currentDate,
-              request,
-            ),
-            getUpdateData<Bag>("bag", lastUpdated, currentDate, request),
-          ])
+        ;[
+          fells,
+          trigs,
+          classifications,
+          fellClassifications,
+          activities,
+          bags,
+        ] = await Promise.all([
+          getUpdateData<Fell, number>(
+            "fell",
+            lastUpdated,
+            currentDate,
+            request,
+          ),
+          getUpdateData<Trig, number>(
+            "trig",
+            lastUpdated,
+            currentDate,
+            request,
+          ),
+          getUpdateData<Classification, number>(
+            "classification",
+            lastUpdated,
+            currentDate,
+            request,
+          ),
+          getUpdateData<FellClassification, FellClassification>(
+            "fell-classification",
+            lastUpdated,
+            currentDate,
+            request,
+          ),
+          getUpdateData<Activity, number>(
+            "activity",
+            lastUpdated,
+            currentDate,
+            request,
+          ),
+          getUpdateData<Bag, number>("bag", lastUpdated, currentDate, request),
+        ])
       } catch {
         handleOfflineFallback()
         return
@@ -141,14 +159,14 @@ export function useUpdateActivities() {
 
       try {
         await database.applyDelta({
-          removedBagIds: bags.removedItems.map((i) => i.id),
+          removedBagIds: bags.removedItems,
           removedFellClassifications: fellClassifications.removedItems,
-          removedActivityIds: activities.removedItems.map((i) => i.id),
-          removedClassificationIds: classifications.removedItems.map(
-            (i) => i.id,
-          ),
-          removedFellIds: fells.removedItems.map((i) => i.id),
+          removedActivityIds: activities.removedItems,
+          removedClassificationIds: classifications.removedItems,
+          removedFellIds: fells.removedItems,
+          removedTrigFellIds: trigs.removedItems,
           fells: fells.items,
+          trigs: trigs.items,
           classifications: classifications.items,
           activities: activities.items,
           fellClassifications: fellClassifications.items,

@@ -18,11 +18,23 @@ class Database:
             self.con.commit()  # Commits all batch writes at the end in one single disk operation
         self.con.close()
     
-    def AddFellToDB(self, fellID, name, elevation, latitude, longitude, country):
+    def AddFellToDB(self, fellID, name, elevation, latitude, longitude, country, trig=0, trig_attached=0):
         self.cur.execute("""INSERT INTO fells 
-                            (id, name, elevation, latitude, longitude, country) 
-                            VALUES (?, ?, ?, ?, ?, ?)""",
-                            (fellID, name, elevation, latitude, longitude, country))
+                            (id, name, elevation, latitude, longitude, country, trig, trig_attached) 
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                            (fellID, name, elevation, latitude, longitude, country, trig, trig_attached))
+
+    def AddTrigToDB(self, fellID, trigpointing_id, waypoint, category_code, condition, county, town, approximate_elevation):
+        self.cur.execute("""INSERT INTO trigs 
+                            (fell_id, trigpointing_id, waypoint, category_code, condition, county, town, approximate_elevation) 
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                            (fellID, trigpointing_id, waypoint, category_code, condition, county, town, approximate_elevation))
+
+    def UpdateTrigAttachedToFell(self, fellID, trig_attached):
+        self.cur.execute("""UPDATE fells
+                            SET trig_attached = ?
+                            WHERE id = ?""",
+                            (trig_attached, fellID))
 
     def FellAlreadyInDB(self, name, elevation, latitude, longitude):
         fells = self.cur.execute("""SELECT * 
@@ -52,13 +64,18 @@ class Database:
         d_longitude = distance_radius * (180 / math.pi) / math.cos(latitude * math.pi/180)
         min_longitude = longitude - d_longitude
         max_longitude = longitude + d_longitude
-        fells = self.cur.execute("""SELECT id 
+        fells = self.cur.execute("""SELECT id, (ABS(latitude - ?) + ABS(longitude - ?)) / 2 AS diff
                                     FROM fells 
                                     WHERE (latitude BETWEEN ? AND ?) 
-                                    AND (longitude BETWEEN ? AND ?)""", 
-                                    (min_latitude, max_latitude, min_longitude, max_longitude)).fetchall()
+                                    AND (longitude BETWEEN ? AND ?)
+                                    ORDER BY diff ASC""", 
+                                    (latitude, longitude, min_latitude, max_latitude, min_longitude, max_longitude)).fetchall()
+
+        fell = None
+        if len(fells) > 0:
+            fell = fells[0]
         
-        return len(fells) > 0
+        return len(fells) > 0, fell
         
     def GetLastFellID(self):
         lastFellID = self.cur.execute("""SELECT id 

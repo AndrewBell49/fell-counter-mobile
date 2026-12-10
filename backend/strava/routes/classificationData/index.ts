@@ -3,7 +3,7 @@ import { getIntParam, getNullOrDateParam } from "../params"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
 import {
   getAllActiveClassifications,
-  getAllInactiveClassifications,
+  getAllInactiveClassificationIds,
 } from "../../../db/operations/classifications/selectClassification"
 
 export async function getClassificationData(req: Request, res: Response) {
@@ -29,11 +29,9 @@ export async function getClassificationData(req: Request, res: Response) {
     currentDate,
   )
 
-  const removedClassifications = await getAllInactiveClassifications(
-    page,
-    lastUpdated,
-    currentDate,
-  )
+  const removedClassifications = (
+    await getAllInactiveClassificationIds(page, lastUpdated, currentDate)
+  ).map((classification) => classification.id)
 
   const finished =
     classifications.length < ROW_RETURN_LIMIT &&
@@ -45,7 +43,7 @@ export async function getClassificationData(req: Request, res: Response) {
       ? null
       : Math.max(
           ...classifications.map((c) => c.id),
-          ...removedClassifications.map((c) => c.id),
+          ...removedClassifications.map((c) => c),
           page ?? 0,
         )
 

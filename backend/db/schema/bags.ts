@@ -4,14 +4,12 @@ import {
   pgTable,
   timestamp,
   boolean,
-  pgView,
   uniqueIndex,
 } from "drizzle-orm/pg-core"
 import { eq } from "drizzle-orm"
 import { fells } from "./fells"
 import { users } from "./users"
 import { activities } from "./activities"
-import { db } from ".."
 
 export const bags = pgTable(
   "bags",
@@ -44,10 +42,5 @@ export const bags = pgTable(
 export type Bag = typeof bags.$inferSelect
 export type NewBag = typeof bags.$inferInsert
 
-export const activeBags = pgView("active_bags").as(
-  db.select().from(bags).where(eq(bags.active, true)),
-)
-
-export const inactiveBags = pgView("inactive_bags").as(
-  db.select().from(bags).where(eq(bags.active, false)),
-)
+export const isActiveBag = eq(bags.active, true)
+export const isInactiveBag = eq(bags.active, false)

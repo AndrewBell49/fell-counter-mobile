@@ -1,4 +1,11 @@
-import { Activity, Bag, Classification, Fell, FellClassification } from "../schema"
+import {
+  Activity,
+  Bag,
+  Classification,
+  Fell,
+  FellClassification,
+  Trig,
+} from "../schema"
 
 export interface SyncDelta {
   removedBagIds: number[]
@@ -6,7 +13,9 @@ export interface SyncDelta {
   removedActivityIds: number[]
   removedClassificationIds: number[]
   removedFellIds: number[]
+  removedTrigFellIds: number[]
   fells: Fell[]
+  trigs: Trig[]
   classifications: Classification[]
   activities: Activity[]
   fellClassifications: FellClassification[]

@@ -1,7 +1,8 @@
 import { eq, and, gte, gt, lt } from "drizzle-orm"
 import { db } from "../.."
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
-import { activeBags, inactiveBags } from "../../schema/bags"
+import { bags, isActiveBag, isInactiveBag } from "../../schema/bags"
+import { hasAllowedFell } from "../fells/filterFells"
 
 export async function getAllActiveBags(
   userId: number,
@@ -11,25 +12,27 @@ export async function getAllActiveBags(
 ) {
   return await db
     .select({
-      id: activeBags.id,
-      activity_id: activeBags.activity_id,
-      bag_date: activeBags.bag_date,
-      fell_id: activeBags.fell_id,
+      id: bags.id,
+      activity_id: bags.activity_id,
+      bag_date: bags.bag_date,
+      fell_id: bags.fell_id,
     })
-    .from(activeBags)
+    .from(bags)
     .where(
       and(
-        eq(activeBags.user_id, userId),
-        gte(activeBags.updated_at, startDate),
-        lt(activeBags.updated_at, endDate),
-        page ? gt(activeBags.id, page) : undefined,
+        isActiveBag,
+        eq(bags.user_id, userId),
+        gte(bags.updated_at, startDate),
+        lt(bags.updated_at, endDate),
+        hasAllowedFell(bags.fell_id),
+        page !== undefined ? gt(bags.id, page) : undefined,
       ),
     )
-    .orderBy(activeBags.id)
+    .orderBy(bags.id)
     .limit(ROW_RETURN_LIMIT)
 }
 
-export async function getAllInactiveBags(
+export async function getAllInactiveBagIds(
   userId: number,
   page: number | undefined,
   startDate: Date,
@@ -37,27 +40,25 @@ export async function getAllInactiveBags(
 ) {
   return await db
     .select({
-      id: inactiveBags.id,
-      activity_id: inactiveBags.activity_id,
-      bag_date: inactiveBags.bag_date,
-      fell_id: inactiveBags.fell_id,
+      id: bags.id,
     })
-    .from(inactiveBags)
+    .from(bags)
     .where(
       and(
-        eq(inactiveBags.user_id, userId),
-        gte(inactiveBags.updated_at, startDate),
-        lt(inactiveBags.updated_at, endDate),
-        page ? gt(inactiveBags.id, page) : undefined,
+        isInactiveBag,
+        eq(bags.user_id, userId),
+        gte(bags.updated_at, startDate),
+        lt(bags.updated_at, endDate),
+        page !== undefined ? gt(bags.id, page) : undefined,
       ),
     )
-    .orderBy(inactiveBags.id)
+    .orderBy(bags.id)
     .limit(ROW_RETURN_LIMIT)
 }
 
 export async function getActiveBagsForActivity(activityId: number) {
   return await db
     .select()
-    .from(activeBags)
-    .where(eq(activeBags.activity_id, activityId))
+    .from(bags)
+    .where(and(isActiveBag, eq(bags.activity_id, activityId)))
 }

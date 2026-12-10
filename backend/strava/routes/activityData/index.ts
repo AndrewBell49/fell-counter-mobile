@@ -1,7 +1,7 @@
 import { Request, Response } from "express"
 import {
   getAllActiveActivities,
-  getAllInactiveActivities,
+  getAllInactiveActivityIds,
 } from "../../../db/operations/activities/selectActivity"
 import { getIntParam, getNullOrDateParam } from "../params"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
@@ -35,15 +35,13 @@ export async function getActivityData(req: Request, res: Response) {
   })
 
   const removedActivities = (
-    await getAllInactiveActivities(
+    await getAllInactiveActivityIds(
       res.locals.user.id,
       page,
       lastUpdated,
       currentDate,
     )
-  ).map((activity) => {
-    return { ...activity, start_date: activity.start_date.getTime() }
-  })
+  ).map((activity) => activity.id)
 
   const finished =
     activities.length < ROW_RETURN_LIMIT &&
@@ -54,7 +52,7 @@ export async function getActivityData(req: Request, res: Response) {
       ? null
       : Math.max(
           ...activities.map((a) => a.id),
-          ...removedActivities.map((a) => a.id),
+          ...removedActivities.map((a) => a),
           page ?? 0,
         )
 
