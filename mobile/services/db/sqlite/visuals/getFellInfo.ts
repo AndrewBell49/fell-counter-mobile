@@ -1,5 +1,6 @@
 import { IGetFellInfo } from "../../types"
 import { DB_TYPE } from "../constants"
+import { Category, Condition } from "../schema"
 import { requireDb } from "../setup"
 
 export async function getFellInfo(
@@ -8,15 +9,17 @@ export async function getFellInfo(
 ): Promise<IGetFellInfo | undefined> {
   requireDb(db)
 
-  const [fell, bagRows, classificationRows] = await Promise.all([
+  const [fell, bagRows, classificationRows, trigRows] = await Promise.all([
     db.getFirstAsync<{
       name: string
       elevation: number
       latitude: number
       longitude: number
-    }>(`SELECT name, elevation, latitude, longitude FROM fells WHERE id = ?`, [
-      fellId,
-    ]),
+      trig: boolean
+    }>(
+      `SELECT name, elevation, latitude, longitude, trig FROM fells WHERE id = ?`,
+      [fellId],
+    ),
 
     db.getAllAsync<{
       bag_date: number
@@ -40,6 +43,16 @@ export async function getFellInfo(
      WHERE fc.fell_id = ?`,
       [fellId],
     ),
+
+    db.getAllAsync<{
+      waypoint: string
+      category_code: string
+      condition: string
+      approximate_elevation: boolean
+    }>(
+      `SELECT waypoint, category_code, condition, approximate_elevation FROM trigs WHERE fell_id = ?`,
+      [fellId],
+    ),
   ])
 
   if (!fell) {
@@ -51,6 +64,7 @@ export async function getFellInfo(
     elevation: fell.elevation,
     latitude: fell.latitude,
     longitude: fell.longitude,
+    trig: fell.trig,
     bags: bagRows.map((row) => ({
       date: row.bag_date,
       activityName: row.activity_name,
@@ -60,6 +74,15 @@ export async function getFellInfo(
     classifications: classificationRows.map((row) => ({
       name: row.name,
       description: row.description,
+    })),
+    trigs: trigRows.map((row) => ({
+      waypoint: row.waypoint,
+      category:
+        Category[row.category_code as keyof typeof Category] ??
+        Category.UNKNOWN,
+      condition:
+        Condition[row.condition as keyof typeof Condition] ?? Condition.U,
+      approximateElevation: row.approximate_elevation,
     })),
   }
 }

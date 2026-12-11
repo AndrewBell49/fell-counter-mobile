@@ -1,6 +1,7 @@
 import BagCard from "@/components/fells/BagCard"
 import Classifications from "@/components/fells/Classifications"
 import TerrainMap from "@/components/fells/TerrainMap"
+import TrigpointInfo from "@/components/fells/TrigpointInfo"
 import HeaderBar from "@/components/utils/HeaderBar"
 import { Loading } from "@/components/utils/Loading"
 import { Text } from "@/components/utils/Text"
@@ -56,6 +57,11 @@ export default function FellDetailsScreen() {
   const elevationMeters = fellInfo.elevation
   const elevationFeet = Math.round(elevationMeters * M_TO_FT)
 
+  const isApproximateElevation = Boolean(
+    fellInfo.trig &&
+    fellInfo.trigs.filter((trig) => trig.approximateElevation).length > 0,
+  )
+
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -63,13 +69,25 @@ export default function FellDetailsScreen() {
       <HeaderBar text={"Fell Details"} />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.fellTitle}>{fellInfo.name}</Text>
-
-        <Text style={styles.elevationText}>
-          {elevationMeters}m ({elevationFeet} ft)
+        <Text style={styles.fellTitle}>
+          {fellInfo.name}
+          {fellInfo.trig ? " (Trigpoint)" : ""}
         </Text>
 
+        <Text style={styles.elevationText}>
+          {elevationMeters}m ({elevationFeet} ft){" "}
+          {isApproximateElevation ? "*" : ""}
+        </Text>
+
+        {isApproximateElevation && (
+          <Text style={styles.approxText}>
+            Note: The elevation of this trig is approximate
+          </Text>
+        )}
+
         <TerrainMap fellInfo={fellInfo} />
+
+        <TrigpointInfo trigs={fellInfo.trigs} />
 
         <BagCard
           fellInfo={fellInfo}
@@ -100,6 +118,12 @@ const styles = StyleSheet.create({
   elevationText: {
     fontSize: 18,
     fontWeight: "600",
+    color: COLOURS.textLight,
+    marginBottom: 20,
+  },
+  approxText: {
+    fontSize: 10,
+    fontWeight: "400",
     color: COLOURS.textLight,
     marginBottom: 20,
   },

@@ -4,6 +4,7 @@ import type { DB_TYPE } from "./constants"
 import { DB_NAME } from "./constants"
 
 export async function setupDatabase(): Promise<SQLite.SQLiteDatabase> {
+  // await resetDatabase()
   const db = await SQLite.openDatabaseAsync(DB_NAME)
 
   await db.execAsync(`
@@ -49,8 +50,8 @@ export async function setupDatabase(): Promise<SQLite.SQLiteDatabase> {
       fell_id INTEGER NOT NULL REFERENCES fells(id),
       trigpointing_id INTEGER NOT NULL PRIMARY KEY ,
       waypoint TEXT,
-      category_code TEXT,
-      condition TEXT,
+      category_code TEXT NOT NULL,
+      condition TEXT NOT NULL,
       county TEXT,
       town TEXT,
       approximate_elevation INTEGER NOT NULL

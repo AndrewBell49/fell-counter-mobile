@@ -1,4 +1,3 @@
-import axios from "axios"
 import { getAccessTokenFromUser } from "../../identity/tokens"
 import { Activity, NewActivity } from "../../../db/schema/activities"
 import { insertActivity } from "../../../db/operations/activities/insertActivity"
@@ -8,6 +7,7 @@ import {
 } from "../../../db/operations/activities/selectActivity"
 import { User } from "../../../db/schema/users"
 import { updateActivity } from "../../../db/operations/activities/updateActivity"
+import { makeRequest } from "../../requests/retryRequest"
 
 // max per page allowed
 const PER_PAGE = 200
@@ -37,15 +37,22 @@ export async function saveAndGetActivityInfo(user: User) {
   const activityIds: Activity[] = []
 
   while (dataGot) {
-    const response = await axios.get(
+    const res = await makeRequest<any[]>(
       "https://www.strava.com/api/v3/athlete/activities",
       {
+        method: "GET",
         params: { ...params, page },
         headers: { Authorization: `Bearer ${accessToken}` },
       },
     )
 
-    const activities = response.data
+    if (!res.ok) {
+      throw new Error(
+        `Strava activities request failed with status ${res.response.status}`,
+      )
+    }
+
+    const activities = res.data
 
     if (!activities || activities.length === 0) {
       dataGot = false
@@ -95,10 +102,20 @@ export async function updateActivityDescription(user: User) {
     let description: string | null = null
 
     try {
-      const detailRes = await axios.get(
+      const detailRes = await makeRequest<{ description?: string | null }>(
         `https://www.strava.com/api/v3/activities/${activity.id}`,
-        { headers: { Authorization: `Bearer ${accessToken}` } },
+        {
+          method: "GET",
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
       )
+
+      if (!detailRes.ok) {
+        throw new Error(
+          `Request failed with status ${detailRes.response.status}`,
+        )
+      }
+
       description = detailRes.data.description || null
 
       if (description) {
@@ -107,7 +124,7 @@ export async function updateActivityDescription(user: User) {
         console.log(`No description for: ${activity.name}`)
       }
 
-      updateActivity(activity.id, {
+      await updateActivity(activity.id, {
         description: description,
         extra_data_got: true,
       })

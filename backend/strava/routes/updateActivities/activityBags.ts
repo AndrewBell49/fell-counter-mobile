@@ -1,16 +1,15 @@
 import { updateActivity } from "../../../db/operations/activities/updateActivity"
 import { insertBag } from "../../../db/operations/bags/insertBag"
-import {
-  getFellFromId,
-  getFellsInRange,
-} from "../../../db/operations/fells/selectFell"
+import { getFellsInRange } from "../../../db/operations/fells/selectFell"
 import { NewBag } from "../../../db/schema/bags"
+import { Fell } from "../../../db/schema/fells"
 import { User } from "../../../db/schema/users"
 import { getAccessTokenFromUser } from "../../identity/tokens"
 import { getMaxMinLatLon } from "../../../lib/geo/latLon"
 import { haversineDistance } from "../../../lib/geo/distance"
 import { getActiveBagsForActivity } from "../../../db/operations/bags/selectBag"
 import { deactivateBags } from "../../../db/operations/bags/updateBag"
+import { makeRequest } from "../../requests/retryRequest"
 
 const CHECK_N_POINTS = 10
 const CHECK_N_SECONDS = 8
@@ -31,14 +30,30 @@ export async function saveBagsFromActivity(
 ) {
   const accessToken = await getAccessTokenFromUser(user)
 
-  const response = await fetch(
+  const res = await makeRequest<{
+    latlng?: { data: [number, number][] }
+    time?: { data: number[] }
+  }>(
     `https://www.strava.com/api/v3/activities/${activityId}/streams?keys=latlng,time&key_by_type=true`,
-    { headers: { Authorization: `Bearer ${accessToken}` } },
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${accessToken}` },
+    },
   )
 
-  const data = await response.json()
+  if (!res.ok) {
+    if (res.response.status === 404) {
+      await updateActivity(activityId, { checked_date: new Date() })
+      return new Set<number>()
+    }
+    throw new Error(
+      `Strava streams request failed with status ${res.response.status}`,
+    )
+  }
+
+  const data = res.data
   const latLng = data.latlng
-  if (!latLng) {
+  if (!latLng?.data?.length || !data.time?.data) {
     await updateActivity(activityId, { checked_date: new Date() })
     return new Set<number>()
   }
@@ -65,17 +80,65 @@ export async function saveBagsFromActivity(
       return everyNPoints || everyNSeconds
     })
 
-  // Process points sequentially to track exit state over time
-  for (const { lat, lon, time } of sampledPoints) {
-    const { minLatitude, maxLatitude, minLongitude, maxLongitude } =
-      getMaxMinLatLon(lat, lon, DISTANCE_TO_COUNT)
+  // Fetch all fells within the activity's padded bounding box once
+  let activityFells: Fell[] = []
 
-    const pointFells = await getFellsInRange({
+  if (sampledPoints.length > 0) {
+    let rawMinLat = Infinity
+    let rawMaxLat = -Infinity
+    let rawMinLon = Infinity
+    let rawMaxLon = -Infinity
+
+    for (const { lat, lon } of sampledPoints) {
+      if (lat < rawMinLat) rawMinLat = lat
+      if (lat > rawMaxLat) rawMaxLat = lat
+      if (lon < rawMinLon) rawMinLon = lon
+      if (lon > rawMaxLon) rawMaxLon = lon
+    }
+
+    const extremeLat =
+      Math.abs(rawMinLat) > Math.abs(rawMaxLat) ? rawMinLat : rawMaxLat
+    const { minLatitude } = getMaxMinLatLon(
+      rawMinLat,
+      rawMinLon,
+      DISTANCE_TO_COUNT,
+    )
+    const { maxLatitude } = getMaxMinLatLon(
+      rawMaxLat,
+      rawMaxLon,
+      DISTANCE_TO_COUNT,
+    )
+    const { minLongitude } = getMaxMinLatLon(
+      extremeLat,
+      rawMinLon,
+      DISTANCE_TO_COUNT,
+    )
+    const { maxLongitude } = getMaxMinLatLon(
+      extremeLat,
+      rawMaxLon,
+      DISTANCE_TO_COUNT,
+    )
+
+    activityFells = await getFellsInRange({
       minLatitude,
       maxLatitude,
       minLongitude,
       maxLongitude,
     })
+  }
+
+  // Process points sequentially to track exit state over time
+  for (const { lat, lon, time } of sampledPoints) {
+    const { minLatitude, maxLatitude, minLongitude, maxLongitude } =
+      getMaxMinLatLon(lat, lon, DISTANCE_TO_COUNT)
+
+    const pointFells = activityFells.filter(
+      (fell) =>
+        fell.latitude >= minLatitude &&
+        fell.latitude <= maxLatitude &&
+        fell.longitude >= minLongitude &&
+        fell.longitude <= maxLongitude,
+    )
 
     // Update exit state for all previously bagged fells
     for (const [_, state] of fellBagStates.entries()) {
@@ -134,10 +197,9 @@ export async function saveBagsFromActivity(
     bags.map(async (bag) => {
       const [bagInserted] = await insertBag(bag)
       if (bagInserted) {
-        const fellName =
-          (await getFellFromId(bagInserted.fell_id))?.name ||
-          bagInserted.fell_id.toString()
-        console.log(`Found bag of fell ${fellName} at ${bagInserted.bag_date}`)
+        console.log(
+          `Found bag of fell ${bagInserted.fell_id} at ${bagInserted.bag_date}`,
+        )
       } else {
         console.error(
           `Error inserting bag: ${JSON.stringify(bag)} - didn't insert anything`,

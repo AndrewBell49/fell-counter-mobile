@@ -1,3 +1,5 @@
+import { Category, Condition } from "./sqlite/schema"
+
 export interface IGetBagCount {
   count: number
   distinctCount: number
@@ -69,13 +71,22 @@ export interface IClassificationInfo {
   description: string
 }
 
+export interface ITrigInfo {
+  waypoint: string
+  category: Category
+  condition: Condition
+  approximateElevation: boolean
+}
+
 export interface IGetFellInfo {
   name: string
   elevation: number
   latitude: number
   longitude: number
+  trig: boolean
   bags: IBagInfo[]
   classifications: IClassificationInfo[]
+  trigs: ITrigInfo[]
 }
 
 export interface IActivityBaggedFell {
@@ -85,6 +96,7 @@ export interface IActivityBaggedFell {
   elevation: number
   latitude: number
   longitude: number
+  trig: boolean
   bagOccurrence: number
 }
 

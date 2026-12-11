@@ -38,8 +38,9 @@ export async function getActivityInfo(
       elevation: number
       latitude: number
       longitude: number
+      trig: boolean
     }>(
-      `SELECT b.id AS bag_id, f.id AS fell_id, f.name AS fell_name, f.elevation, f.latitude, f.longitude
+      `SELECT b.id AS bag_id, f.id AS fell_id, f.name AS fell_name, f.elevation, f.latitude, f.longitude, f.trig
        FROM bags b
        INNER JOIN fells f ON b.fell_id = f.id
        WHERE b.activity_id = ?
@@ -65,6 +66,7 @@ export async function getActivityInfo(
       elevation: row.elevation,
       latitude: row.latitude,
       longitude: row.longitude,
+      trig: row.trig,
       bagOccurrence: fellCounts[row.fell_id],
     }
   })
