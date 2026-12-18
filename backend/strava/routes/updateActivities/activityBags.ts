@@ -26,7 +26,7 @@ type FellBagState = {
 export async function saveBagsFromActivity(
   user: User,
   activityId: number,
-  activityStartDate: Date,
+  activityStartDate: Date | null,
 ) {
   const accessToken = await getAccessTokenFromUser(user)
 
@@ -158,7 +158,9 @@ export async function saveBagsFromActivity(
     // Check whether each nearby fell should be bagged at this point
     for (const pointFell of pointFells) {
       const state = fellBagStates.get(pointFell.id)
-      const bagDate = new Date(activityStartDate.getTime() + time * 1000)
+      const bagDate = new Date(
+        activityStartDate?.getTime() || times[0] + time * 1000,
+      )
 
       if (!state) {
         // First time near this fell — bag it

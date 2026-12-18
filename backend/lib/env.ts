@@ -14,4 +14,5 @@ export const ENV = Object.freeze({
   databaseUrl: requireEnvVar("DATABASE_URL"),
   seedDbFileName: requireEnvVar("SEED_DB_FILE_NAME"),
   clerkSecretKey: requireEnvVar("CLERK_SECRET_KEY"),
+  stravaVerifyToken: requireEnvVar("STRAVA_VERIFY_TOKEN"),
 })

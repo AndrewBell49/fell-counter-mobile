@@ -31,6 +31,7 @@ export const activities = pgTable("activities", {
   max_speed: real(),
   summary_polyline: text(),
   extra_data_got: boolean().notNull().default(false),
+  recheck_details: boolean().notNull().default(true),
   checked_date: timestamp(),
   updated_at: timestamp().notNull().defaultNow(),
   active: boolean().notNull().default(true),

@@ -23,6 +23,8 @@ export function useUpdateActivities() {
   const [status, setStatus] = useState<Status>("idle")
   const [error, setError] = useState<null | string>(null)
   const [isOffline, setIsOffline] = useState(false)
+  const [isFirstUpdate, setIsFirstUpdate] = useState(false)
+  const [isDormant, setIsDormant] = useState(false)
   const { request } = useApi()
   const { database, isReady } = useContext(DatabaseContext)
 
@@ -76,11 +78,18 @@ export function useUpdateActivities() {
 
     // 2. Server is online and pending items are synced — proceed with activity update
     try {
-      await request({
+      const { message, first_update, dormant } = await request<{
+        message: string
+        first_update: boolean
+        dormant: boolean
+      }>({
         url: `${SERVER_URL}/strava/update-activities`,
         options: { method: "POST" },
         allowedCodes: [409],
       })
+
+      setIsFirstUpdate(first_update)
+      setIsDormant(dormant)
 
       pollStatus()
     } catch {
@@ -197,5 +206,14 @@ export function useUpdateActivities() {
     }
   }
 
-  return { trigger, updateDatabaseData, status, error, isOffline, isReady }
+  return {
+    trigger,
+    updateDatabaseData,
+    status,
+    error,
+    isOffline,
+    isReady,
+    isFirstUpdate,
+    isDormant,
+  }
 }

@@ -1,5 +1,8 @@
 import { ErrorRequestHandler, Router } from "express"
-import { updateActivities } from "./routes/updateActivities"
+import {
+  updateActivitiesFull,
+  updateActivitiesQuick,
+} from "./routes/updateActivities"
 import { getUser } from "./routes/user/index"
 import { getBagData } from "./routes/bagData"
 import { getActivityData } from "./routes/activityData"
@@ -11,14 +14,20 @@ import { getSyncBounds } from "./routes/syncBounds"
 import { activeJobs } from "../lib/jobs/activeJobs"
 import { handleUpdateBags } from "./routes/bagFells"
 import { authMiddleware } from "../lib/authMiddleware"
+import { verifyStravaWebhook } from "./routes/webhook/verifyWebhook"
+import { handleStravaWebhook } from "./routes/webhook/handleWebhook"
+import { checkIsDormantUser } from "../db/schema/users"
 
 const router = Router()
+
+router.get("/webhook", verifyStravaWebhook)
+router.post("/webhook", handleStravaWebhook)
 
 router.use(authMiddleware)
 
 // All routes below
 router.post("/update-activities", (req, res) => {
-  if (activeJobs.has(res.locals.user.clerk_id)) {
+  if (activeJobs.get(res.locals.user.clerk_id)?.status === "running") {
     return res
       .status(409)
       .json({ error: "This user is already running an update job" })
@@ -26,9 +35,24 @@ router.post("/update-activities", (req, res) => {
 
   activeJobs.set(res.locals.user.clerk_id, { status: "running" })
 
-  res.status(202).json({ message: "Successfully started updating activities" })
+  const dormantUser = checkIsDormantUser(res.locals.user)
 
-  updateActivities(res.locals.user)
+  res.status(202).json({
+    message: "Successfully started updating activities",
+    first_update: res.locals.user.first_update,
+    dormant: dormantUser,
+  })
+
+  // full check if user is inactive coming back
+  if (
+    res.locals.user.first_update ||
+    !res.locals.user.data_back_checked ||
+    dormantUser
+  ) {
+    updateActivitiesFull(res.locals.user, dormantUser)
+  } else {
+    updateActivitiesQuick(res.locals.user)
+  }
 })
 router.post("/update-bags", handleUpdateBags)
 router.get("/update-activities/status", (req, res) => {

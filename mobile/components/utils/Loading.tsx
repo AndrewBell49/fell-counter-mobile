@@ -6,9 +6,14 @@ import { Text } from "./Text"
 interface LoadingProps {
   message?: string
   size?: number
+  subMessage?: string
 }
 
-export function Loading({ message = "Loading...", size = 48 }: LoadingProps) {
+export function Loading({
+  message = "Loading...",
+  size = 48,
+  subMessage,
+}: LoadingProps) {
   const spinValue = useRef(new Animated.Value(0)).current
 
   useEffect(() => {
@@ -45,6 +50,7 @@ export function Loading({ message = "Loading...", size = 48 }: LoadingProps) {
         ]}
       />
       <Text style={styles.text}>{message}</Text>
+      <Text style={styles.text}>{subMessage}</Text>
     </View>
   )
 }
@@ -63,5 +69,9 @@ const styles = StyleSheet.create({
   text: {
     fontSize: 16,
     color: COLOURS.text,
+  },
+  subText: {
+    fontSize: 12,
+    color: COLOURS.textLight,
   },
 })

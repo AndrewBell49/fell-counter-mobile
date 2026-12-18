@@ -9,8 +9,15 @@ import React, { useEffect } from "react"
 import { Image, StyleSheet, View } from "react-native"
 
 export default function TabLayout() {
-  const { trigger, updateDatabaseData, status, isReady, isOffline } =
-    useUpdateActivities()
+  const {
+    trigger,
+    updateDatabaseData,
+    status,
+    isReady,
+    isOffline,
+    isDormant,
+    isFirstUpdate,
+  } = useUpdateActivities()
 
   useEffect(() => {
     trigger()
@@ -23,10 +30,21 @@ export default function TabLayout() {
   }, [status, isReady, updateDatabaseData])
 
   if (status !== "ready") {
+    let subMessage = undefined
+    if (isFirstUpdate) {
+      subMessage =
+        "(This is your first time on the app, this may take several minutes. Feel free to leave and come back later while we process your activities)"
+    } else if (isDormant) {
+      subMessage =
+        "(You have been inactive for a while, so loading may take longer than usual)"
+    }
     return (
       <SafeScreen>
         <View style={styles.loadingContainer}>
-          <Loading message='Syncing your activities...' />
+          <Loading
+            message='Syncing your activities...'
+            subMessage={subMessage}
+          />
         </View>
       </SafeScreen>
     )
@@ -46,56 +64,55 @@ export default function TabLayout() {
               tabBarActiveTintColor: COLOURS.pop,
               tabBarInactiveTintColor: COLOURS.textLight,
             }}>
-          <Tabs.Screen
-            name='index'
-            options={{
-              title: "Bags",
-              tabBarIcon: ({ color, size }) => (
-                <Image
-                  source={require("@/assets/images/mountains.png")}
-                  style={{ width: size, height: size, tintColor: color }}
-                  resizeMode='contain'
-                />
-              ),
-            }}
-          />
-          <Tabs.Screen
-            name='activities'
-            options={{
-              title: "Activities",
-              tabBarIcon: ({ color, size }) => (
-                <Image
-                  source={require("@/assets/images/compass.png")}
-                  style={{ width: size, height: size, tintColor: color }}
-                  resizeMode='contain'
-                />
-              ),
-            }}
-          />
-          <Tabs.Screen
-            name='map'
-            options={{
-              title: "Map",
-              tabBarIcon: ({ color }) => (
-                <Ionicons size={28} name='map' color={color} />
-              ),
-            }}
-          />
-          <Tabs.Screen
-            name='extras'
-            options={{
-              title: "Extras",
-              tabBarIcon: ({ color, size }) => (
-                <Image
-                  source={require("@/assets/images/magnifying-glass.png")}
-                  style={{ width: size, height: size, tintColor: color }}
-                  resizeMode='contain'
-                />
-              ),
-            }}
-          />
+            <Tabs.Screen
+              name='index'
+              options={{
+                title: "Bags",
+                tabBarIcon: ({ color, size }) => (
+                  <Image
+                    source={require("@/assets/images/mountains.png")}
+                    style={{ width: size, height: size, tintColor: color }}
+                    resizeMode='contain'
+                  />
+                ),
+              }}
+            />
+            <Tabs.Screen
+              name='activities'
+              options={{
+                title: "Activities",
+                tabBarIcon: ({ color, size }) => (
+                  <Image
+                    source={require("@/assets/images/compass.png")}
+                    style={{ width: size, height: size, tintColor: color }}
+                    resizeMode='contain'
+                  />
+                ),
+              }}
+            />
+            <Tabs.Screen
+              name='map'
+              options={{
+                title: "Map",
+                tabBarIcon: ({ color }) => (
+                  <Ionicons size={28} name='map' color={color} />
+                ),
+              }}
+            />
+            <Tabs.Screen
+              name='extras'
+              options={{
+                title: "Extras",
+                tabBarIcon: ({ color, size }) => (
+                  <Image
+                    source={require("@/assets/images/magnifying-glass.png")}
+                    style={{ width: size, height: size, tintColor: color }}
+                    resizeMode='contain'
+                  />
+                ),
+              }}
+            />
           </Tabs>
-
         </View>
       </SafeScreen>
     </OfflineModeContext.Provider>

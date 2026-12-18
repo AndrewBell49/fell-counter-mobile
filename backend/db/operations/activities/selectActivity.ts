@@ -1,10 +1,24 @@
 import { db } from "../.."
-import { eq, min, max, and, isNull, gte, gt, lt } from "drizzle-orm"
-import { activities, Activity } from "../../schema/activities"
+import {
+  eq,
+  min,
+  max,
+  and,
+  isNull,
+  gte,
+  gt,
+  lt,
+  or,
+  lte,
+  sql,
+} from "drizzle-orm"
+import {
+  activities,
+  Activity,
+  isActiveActivity,
+  isInactiveActivity,
+} from "../../schema/activities"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
-
-const isActiveActivity = eq(activities.active, true)
-const isInactiveActivity = eq(activities.active, false)
 
 interface GetMinMaxActivityDateParams {
   maxDate: Date
@@ -111,7 +125,7 @@ export async function getAllUncheckedActivities(
   return result
 }
 
-export async function getAllActivitiesNoExtraData(
+export async function getAllRecheckableActivities(
   userId: number,
 ): Promise<Activity[]> {
   const result = await db
@@ -121,9 +135,37 @@ export async function getAllActivitiesNoExtraData(
       and(
         isActiveActivity,
         eq(activities.user_id, userId),
-        eq(activities.extra_data_got, false),
+        eq(activities.recheck_details, true),
       ),
     )
 
   return result
+}
+
+export async function getAllActivityIdsForUpdate(
+  userId: number,
+): Promise<number[]> {
+  const result = await db
+    .select({
+      id: activities.id,
+    })
+    .from(activities)
+    .where(
+      and(
+        isActiveActivity,
+        eq(activities.user_id, userId),
+        or(
+          eq(activities.extra_data_got, false),
+          and(
+            eq(activities.recheck_details, true),
+            or(
+              isNull(activities.checked_date),
+              lte(activities.checked_date, sql`NOW() - INTERVAL '4 hour'`),
+            ),
+          ),
+        ),
+      ),
+    )
+
+  return result.map((result) => result.id)
 }
