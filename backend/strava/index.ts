@@ -17,6 +17,7 @@ import { authMiddleware } from "../lib/authMiddleware"
 import { verifyStravaWebhook } from "./routes/webhook/verifyWebhook"
 import { handleStravaWebhook } from "./routes/webhook/handleWebhook"
 import { checkIsDormantUser } from "../db/schema/users"
+import { getFellSearch } from "./routes/fellSearch"
 
 const router = Router()
 
@@ -67,6 +68,7 @@ router.get("/fell-data/:page", getFellData)
 router.get("/trig-data/:page", getTrigData)
 router.get("/fell-classification-data/:page", getFellClassificationData)
 router.get("/classification-data/:page", getClassificationData)
+router.get("/search-fells", getFellSearch)
 
 // Error handling middleware
 const errorHandler: ErrorRequestHandler = (err, req, res, next) => {

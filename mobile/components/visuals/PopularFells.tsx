@@ -1,3 +1,4 @@
+import { M_TO_FT } from "@/constants/constants"
 import { useDatabase } from "@/hooks/useDatabase"
 import { IGetPopularFells } from "@/services/db/types"
 import React, { useEffect, useState } from "react"
@@ -77,7 +78,17 @@ export function PopularFells({ style, sliderStyle }: PopularFellsProps) {
   const fellCards = rankedFells
     .slice(0, nFells)
     .map(({ fell, rank, isTied }) => (
-      <FellCard key={fell.id} item={fell} rank={rank} isTied={isTied} />
+      <FellCard
+        fellName={fell.name}
+        fellId={fell.id}
+        rank={rank}
+        isTied={isTied}
+        mainIcon='triangle'
+        mainText={`${fell.count} ${fell.count === 1 ? "time" : "times"}`}
+        lowerIcon='trending-up-outline'
+        lowerText={`${fell.elevation}m (${Math.round(fell.elevation * M_TO_FT)}ft)`}
+        key={fell.id}
+      />
     ))
 
   const components = [sliderControl, ...fellCards]

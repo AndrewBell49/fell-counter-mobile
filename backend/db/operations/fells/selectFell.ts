@@ -10,6 +10,7 @@ import {
   or,
   not,
   exists,
+  ilike,
 } from "drizzle-orm"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
 import { Fell, fells, isActiveFell, isInactiveFell } from "../../schema/fells"
@@ -181,4 +182,18 @@ export async function getAllInactiveUserFellIds(
     .limit(ROW_RETURN_LIMIT)
 
   return result
+}
+
+export async function getFellIdsFromSearch(
+  search: string,
+  limit: number,
+): Promise<number[]> {
+  const escaped = search.replace(/[\\%_]/g, "\\$&")
+  const result = await db
+    .select({ id: fells.id })
+    .from(fells)
+    .where(and(isActiveFell, ilike(fells.name, `%${escaped}%`)))
+    .limit(limit)
+
+  return result.map((f) => f.id)
 }

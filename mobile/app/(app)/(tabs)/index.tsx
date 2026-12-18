@@ -1,9 +1,10 @@
-import { Divider } from "@/components/utils/Divider"
 import { OfflineModeIndicator } from "@/components/OfflineModeIndicator"
+import { Divider } from "@/components/utils/Divider"
 import { Text } from "@/components/utils/Text"
 import { BagsOverTime } from "@/components/visuals/BagsOverTime"
 import { CountryPie } from "@/components/visuals/CountryPie"
 import { FellHeightBoxPlot } from "@/components/visuals/FellHeightBoxPlot"
+import { HighFells } from "@/components/visuals/HighFells"
 import { PopularFells } from "@/components/visuals/PopularFells"
 import { RecentActivity } from "@/components/visuals/RecentActivity"
 import { COLOURS } from "@/constants/colours"
@@ -19,7 +20,7 @@ export default function BagsScreen() {
       contentContainerStyle={styles.container}>
       <OfflineModeIndicator />
       <Text style={styles.text}>
-        Welcome, {user?.firstName ?? user?.username ?? "Runner"}
+        Welcome, {user?.firstName ?? user?.username ?? "Bagger"}
       </Text>
       <RecentActivity />
       <Divider />
@@ -28,6 +29,8 @@ export default function BagsScreen() {
       <BagsOverTime />
       <Divider />
       <PopularFells />
+      <Divider />
+      <HighFells />
       <Divider />
       <FellHeightBoxPlot />
     </ScrollView>

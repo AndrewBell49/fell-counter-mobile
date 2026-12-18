@@ -43,6 +43,7 @@ import { getBagLocationsByClassification } from "./sqlite/visuals/getBagLocation
 import { getBagsByCountry } from "./sqlite/visuals/getBagsByCountry"
 import { getBagsInDateOrder } from "./sqlite/visuals/getBagsInDateOrder"
 import { getFellInfo } from "./sqlite/visuals/getFellInfo"
+import { getHighFells } from "./sqlite/visuals/getHighFells"
 import { getPopularFells } from "./sqlite/visuals/getPopularFells"
 import { getRecentActivity } from "./sqlite/visuals/getRecentActivity"
 import type {
@@ -56,6 +57,7 @@ import type {
   IGetCountryBag,
   IGetFellInfo,
   IGetFellLocations,
+  IGetHighFells,
   IGetMaxMinBagDate,
   IGetPopularFells,
   IGetSportCount,
@@ -126,6 +128,9 @@ export class SQLiteAdapter implements DatabaseAdapter {
   }
   getPopularFells(count: number): Promise<IGetPopularFells[]> {
     return getPopularFells(this.db, count)
+  }
+  getHighFells(count: number): Promise<IGetHighFells[]> {
+    return getHighFells(this.db, count)
   }
 
   // Sport Visuals

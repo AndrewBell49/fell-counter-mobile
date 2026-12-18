@@ -46,6 +46,13 @@ export interface IGetPopularFells {
   count: number
 }
 
+export interface IGetHighFells {
+  id: number
+  name: string
+  elevation: number
+  count: number
+}
+
 export interface IGetSportCount {
   sport: string
   count: number

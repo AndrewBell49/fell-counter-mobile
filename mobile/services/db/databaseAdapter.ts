@@ -20,6 +20,7 @@ import type {
   IGetCountryBag,
   IGetFellInfo,
   IGetFellLocations,
+  IGetHighFells,
   IGetMaxMinBagDate,
   IGetPopularFells,
   IGetSportCount,
@@ -55,6 +56,7 @@ export interface DatabaseAdapter {
   getBagsInDateOrder(): Promise<IGetBagsInDateOrder[]>
   getBagsByCountry(): Promise<IGetCountryBag[]>
   getPopularFells(count: number): Promise<IGetPopularFells[]>
+  getHighFells(count: number): Promise<IGetHighFells[]>
   getRecentActivity(): Promise<IActivityListItem | null>
 
   // Sport Visuals
