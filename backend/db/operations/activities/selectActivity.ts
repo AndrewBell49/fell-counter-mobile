@@ -11,6 +11,8 @@ import {
   or,
   lte,
   sql,
+  ilike,
+  desc,
 } from "drizzle-orm"
 import {
   activities,
@@ -168,4 +170,33 @@ export async function getAllActivityIdsForUpdate(
     )
 
   return result.map((result) => result.id)
+}
+
+export async function getActivityFromSearch(search: string, limit: number) {
+  const escaped = search.replace(/[\\%_]/g, "\\$&")
+  const results = await db
+    .select({
+      id: activities.id,
+      name: activities.name,
+      date: activities.start_date,
+    })
+    .from(activities)
+    .where(
+      and(
+        isActiveActivity,
+        or(
+          ilike(activities.name, `%${escaped}%`),
+          ilike(activities.description, `%${escaped}%`),
+        ),
+      ),
+    )
+    .orderBy(
+      sql`CASE WHEN ${ilike(activities.name, `${escaped}%`)} THEN 0 ELSE 1 END`,
+      sql`CASE WHEN ${ilike(activities.description, `${escaped}%`)} THEN 0 ELSE 1 END`,
+      desc(activities.start_date),
+      activities.name,
+    )
+    .limit(limit)
+
+  return results
 }

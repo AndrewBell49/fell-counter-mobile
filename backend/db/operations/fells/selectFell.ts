@@ -8,9 +8,8 @@ import {
   gt,
   lt,
   or,
-  not,
-  exists,
   ilike,
+  sql,
 } from "drizzle-orm"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
 import { Fell, fells, isActiveFell, isInactiveFell } from "../../schema/fells"
@@ -19,7 +18,6 @@ import {
   fellClassifications,
   isActiveFellClassification,
 } from "../../schema/fellClassifications"
-import { trigs } from "../../schema/trigs"
 import { isAllowedFell } from "./filterFells"
 
 interface getFellsInRangeParams {
@@ -184,16 +182,24 @@ export async function getAllInactiveUserFellIds(
   return result
 }
 
-export async function getFellIdsFromSearch(
-  search: string,
-  limit: number,
-): Promise<number[]> {
+export async function getFellsFromSearch(search: string, limit: number) {
   const escaped = search.replace(/[\\%_]/g, "\\$&")
-  const result = await db
-    .select({ id: fells.id })
+  const results = await db
+    .select({
+      id: fells.id,
+      name: fells.name,
+      country: fells.country,
+      elevation: fells.elevation,
+      latitude: fells.latitude,
+      longitude: fells.longitude,
+    })
     .from(fells)
     .where(and(isActiveFell, ilike(fells.name, `%${escaped}%`)))
+    .orderBy(
+      sql`CASE WHEN ${ilike(fells.name, `${escaped}%`)} THEN 0 ELSE 1 END`,
+      fells.name,
+    )
     .limit(limit)
 
-  return result.map((f) => f.id)
+  return results
 }

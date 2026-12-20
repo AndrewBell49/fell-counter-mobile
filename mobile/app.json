@@ -44,7 +44,8 @@
       "expo-secure-store",
       "expo-font",
       "expo-web-browser",
-      "@clerk/expo"
+      "@clerk/expo",
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,

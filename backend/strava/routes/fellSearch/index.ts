@@ -1,17 +1,18 @@
 import { Request, Response } from "express"
-import { getFellIdsFromSearch } from "../../../db/operations/fells/selectFell"
+import { getFellsFromSearch } from "../../../db/operations/fells/selectFell"
 
-const SEARCH_LIMIT = 100
+const SEARCH_LIMIT = 50
 
 export async function getFellSearch(req: Request, res: Response) {
   const search = req.query.search
   if (!search) {
     return res.json({
-      fell_ids: [],
+      fells: [],
     })
   }
 
+  const fells = await getFellsFromSearch(search.toString(), SEARCH_LIMIT)
   return res.json({
-    fell_ids: getFellIdsFromSearch(search.toString(), SEARCH_LIMIT),
+    fells: fells,
   })
 }

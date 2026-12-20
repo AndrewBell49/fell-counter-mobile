@@ -85,7 +85,13 @@ export default function FellDetailsScreen() {
           </Text>
         )}
 
-        <TerrainMap fellInfo={fellInfo} />
+        <TerrainMap
+          latitude={fellInfo.latitude}
+          longitude={fellInfo.longitude}
+          name={fellInfo.name}
+          elevation={fellInfo.elevation}
+          bagged={fellInfo.bags.length > 0}
+        />
 
         <TrigpointInfo trigs={fellInfo.trigs} />
 

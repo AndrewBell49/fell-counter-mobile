@@ -5,8 +5,7 @@ import {
   ReadyDatabaseProvider,
 } from "@/context/DatabaseContext"
 import { useAuth } from "@clerk/expo"
-import { Redirect } from "expo-router"
-import { Stack } from "expo-router"
+import { Redirect, Stack } from "expo-router"
 import React, { useContext } from "react"
 import { Button, StyleSheet, Text, View } from "react-native"
 
@@ -62,6 +61,13 @@ export default function AppLayout() {
           options={{
             headerShown: true,
             title: "Activity Details",
+          }}
+        />
+        <Stack.Screen
+          name='manual-bag'
+          options={{
+            headerShown: true,
+            title: "Manual Bag",
           }}
         />
       </Stack>
