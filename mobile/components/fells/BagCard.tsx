@@ -8,7 +8,7 @@ import {
 } from "@/services/navigation/detailNavigation"
 import { Ionicons } from "@expo/vector-icons"
 import React from "react"
-import { Pressable, StyleSheet, View } from "react-native"
+import { Alert, Pressable, StyleSheet, View } from "react-native"
 
 function formatDate(dateValue: string | number): string {
   const num = Number(dateValue)
@@ -28,14 +28,37 @@ export default function BagCard({
   fellInfo,
   fellId,
   detailDepth,
+  removeBag,
 }: {
   fellInfo: IGetFellInfo
   fellId: number
   detailDepth: number
+  removeBag: (bagId: number) => void
 }) {
   const currentFell: DetailDestination = {
     pathname: "/fells/[id]",
     params: { id: fellId },
+  }
+
+  function confirmRemoveBag(bagId: number) {
+    Alert.alert(
+      "Remove bag",
+      "Do you want to remove this bag?",
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: () => {
+            removeBag(bagId)
+          },
+        },
+      ],
+      { cancelable: true },
+    )
   }
 
   return (
@@ -45,20 +68,24 @@ export default function BagCard({
         fellInfo.bags.map((bag, index) => (
           <Pressable
             key={index}
+            delayLongPress={1000}
             style={({ pressed }) => [
               styles.bagCard,
               pressed && styles.cardPressed,
             ]}
-            onPress={() =>
-              openDetail(
-                currentFell,
-                {
-                  pathname: "/activities/[id]",
-                  params: { id: bag.activityId },
-                },
-                detailDepth,
-              )
-            }>
+            onLongPress={() => confirmRemoveBag(bag.id)}
+            onPress={() => {
+              if (bag.activityId) {
+                openDetail(
+                  currentFell,
+                  {
+                    pathname: "/activities/[id]",
+                    params: { id: bag.activityId },
+                  },
+                  detailDepth,
+                )
+              }
+            }}>
             <Ionicons
               name='checkmark-circle'
               size={22}
@@ -69,14 +96,18 @@ export default function BagCard({
               <Text style={styles.listItemText}>{formatDate(bag.date)}</Text>
 
               {/* Activity Name with Sport Icon */}
-              <View style={styles.activityRow}>
-                <SportIcon
-                  sport={bag.sport ?? "run"}
-                  size={13}
-                  color={COLOURS.textLight}
-                />
-                <Text style={styles.activityNameText}>{bag.activityName}</Text>
-              </View>
+              {bag.sport && bag.activityName && (
+                <View style={styles.activityRow}>
+                  <SportIcon
+                    sport={bag.sport ?? "RockClimbing"}
+                    size={13}
+                    color={COLOURS.textLight}
+                  />
+                  <Text style={styles.activityNameText}>
+                    {bag.activityName}
+                  </Text>
+                </View>
+              )}
             </View>
             <Ionicons
               name='chevron-forward'

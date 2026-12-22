@@ -8,6 +8,7 @@ export function SelectedFellInfo({ fell }: { fell: null | FellFromSearch }) {
     <View style={styles.container}>
       {fell ? (
         <TerrainMap
+          key={fell.id}
           latitude={fell.latitude}
           longitude={fell.longitude}
           name={fell.name}

@@ -4,9 +4,10 @@ import { SERVER_URL } from "./constants"
 
 export interface BagUpdateItem {
   fell_id: number
-  activity_id: number
+  temp_id: number
+  activity_id: number | null
   bag_sequence: number
-  bag_date: Date
+  bag_date: number
 }
 
 export type SyncStatus = "SUCCESS" | "RETRY" | "ERROR"
@@ -15,9 +16,12 @@ export async function sendBagUpdates(
   addBags: BagUpdateItem[],
   removeBagIds: number[],
   request: RequestFn,
-): Promise<SyncStatus> {
+): Promise<{ status: SyncStatus; bagMap: Map<number, number> }> {
   try {
-    await request<{ success: boolean }>({
+    const resp = await request<{
+      success: boolean
+      bag_map: [number, number][]
+    }>({
       url: `${SERVER_URL}/strava/update-bags`,
       options: {
         method: "POST",
@@ -25,17 +29,14 @@ export async function sendBagUpdates(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          addBags: addBags.map((bag) => ({
-            ...bag,
-            bag_date: bag.bag_date.toISOString(),
-          })),
+          addBags: addBags,
           removeBagIds,
         }),
       },
       retries: 1,
     })
 
-    return "SUCCESS"
+    return { status: "SUCCESS", bagMap: new Map<number, number>(resp.bag_map) }
   } catch (error) {
     if (error instanceof ApiError) {
       // Retriable / Temporary issues: Network (0), Timeout (408), Auth (401/403), Not Found (404), Rate Limit (429), Server Error (5xx)
@@ -49,11 +50,11 @@ export async function sendBagUpdates(
         error.status >= 500
 
       if (isRetriable) {
-        return "RETRY"
+        return { status: "RETRY", bagMap: new Map() }
       }
     }
 
     // Unrecoverable validation / client bugs (e.g. 400, 422) -> Safe to discard
-    return "ERROR"
+    return { status: "ERROR", bagMap: new Map() }
   }
 }

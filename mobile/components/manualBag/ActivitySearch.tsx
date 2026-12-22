@@ -1,9 +1,7 @@
 import { ActivitySearchResults } from "@/components/manualBag/ActivitySearchResults"
 import BagSearchBar from "@/components/manualBag/BagSearchBar"
-import {
-  ActivityFromSearch,
-  getActivitySearchResults,
-} from "@/services/strava/search"
+import { useDatabase } from "@/hooks/useDatabase"
+import { ActivityFromSearch } from "@/services/strava/search"
 import { useState } from "react"
 import { Keyboard, View } from "react-native"
 
@@ -18,6 +16,7 @@ export function ActivitySearch({
   selectedActivity,
   setSelectedActivity,
 }: ActivitySearchProps) {
+  const database = useDatabase()
   const [loadingSearch, setLoadingSearch] = useState(false)
   const [activities, setActivities] = useState<ActivityFromSearch[]>([])
   const [search, setSearch] = useState("")
@@ -36,8 +35,10 @@ export function ActivitySearch({
         setSelectedItem={setSelectedActivity}
         isSearching={isSearching}
         setIsSearching={setIsSearching}
-        searchFunction={getActivitySearchResults}
+        searchFunction={null}
         placeholder='Search activities...'
+        setFromLocal={() => {}}
+        databaseSearch={(search) => database.searchActivities(search)}
       />
       {showResults && (
         <ActivitySearchResults

@@ -22,16 +22,17 @@ export async function getFellInfo(
     ),
 
     db.getAllAsync<{
+      id: number
       bag_date: number
-      activity_name: string
-      activity_id: number
-      sport: string
+      activity_name: string | null
+      activity_id: number | null
+      sport: string | null
     }>(
-      `SELECT MAX(b.bag_date) AS bag_date, a.name AS activity_name, a.id AS activity_id, a.sport
+      `SELECT b.id, MAX(b.bag_date) AS bag_date, a.name AS activity_name, a.id AS activity_id, a.sport
        FROM bags b
-       INNER JOIN activities a ON b.activity_id = a.id
+       LEFT JOIN activities a ON b.activity_id = a.id
        WHERE b.fell_id = ?
-       GROUP BY a.id
+       GROUP BY a.id, CASE WHEN a.id IS NULL THEN b.id END
        ORDER BY bag_date DESC`,
       [fellId],
     ),
@@ -66,6 +67,7 @@ export async function getFellInfo(
     longitude: fell.longitude,
     trig: fell.trig,
     bags: bagRows.map((row) => ({
+      id: row.id,
       date: row.bag_date,
       activityName: row.activity_name,
       activityId: row.activity_id,

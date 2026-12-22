@@ -60,8 +60,9 @@ export async function setupDatabase(): Promise<SQLite.SQLiteDatabase> {
     CREATE TABLE IF NOT EXISTS bags (
       id INTEGER NOT NULL PRIMARY KEY,
       fell_id INTEGER NOT NULL REFERENCES fells(id),
-      activity_id INTEGER NOT NULL REFERENCES activities(id),
-      bag_date INTEGER NOT NULL
+      activity_id INTEGER REFERENCES activities(id),
+      bag_date INTEGER NOT NULL,
+      manual INTEGER NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS pending_sync (

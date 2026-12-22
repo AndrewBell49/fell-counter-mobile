@@ -22,8 +22,8 @@ import {
   SortOrder,
 } from "@/components/activityTab/types"
 import { getActivityEmptyMessage } from "@/components/activityTab/utils"
-import { Divider } from "./utils/Divider"
 import { OfflineModeIndicator } from "./OfflineModeIndicator"
+import { Divider } from "./utils/Divider"
 
 const PAGE_SIZE = 15
 
@@ -37,6 +37,7 @@ export default function ActivitiesPage() {
   const [initialLoading, setInitialLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const [refreshKey, setRefreshKey] = useState(0)
   const [filterModalVisible, setFilterModalVisible] = useState(false)
 
   // Sort State
@@ -153,23 +154,28 @@ export default function ActivitiesPage() {
     [database, sortBy, sortOrder, appliedFilters],
   )
 
+  const loadSportOptions = useCallback(async () => {
+    if (!database) return
+
+    try {
+      const sportData = await database.getSportCounts()
+      if (Array.isArray(sportData)) {
+        const fetchedSports = sportData
+          .map((item) => item.sport)
+          .filter(Boolean)
+        setSportOptions(["All", ...fetchedSports])
+      }
+    } catch (error) {
+      console.error("Error fetching sports:", error)
+    }
+  }, [database])
+
   useEffect(() => {
     if (database) {
       loadActivities(1)
-
-      database
-        .getSportCounts()
-        .then((sportData) => {
-          if (Array.isArray(sportData)) {
-            const fetchedSports = sportData
-              .map((item) => item.sport)
-              .filter(Boolean)
-            setSportOptions(["All", ...fetchedSports])
-          }
-        })
-        .catch((error) => console.error("Error fetching sports:", error))
+      loadSportOptions()
     }
-  }, [database, loadActivities])
+  }, [database, loadActivities, loadSportOptions])
 
   const handleApplyFilters = () => {
     setAppliedFilters(filters)
@@ -190,9 +196,10 @@ export default function ActivitiesPage() {
     }
   }
 
-  const handleRefresh = () => {
-    loadActivities(1, true)
-  }
+  const handleRefresh = useCallback(async () => {
+    setRefreshKey((k) => k + 1)
+    await Promise.all([loadActivities(1, true), loadSportOptions()])
+  }, [loadActivities, loadSportOptions])
 
   const activeFilterCount = getActiveFilterCount()
 
@@ -221,7 +228,7 @@ export default function ActivitiesPage() {
         )}
         ListHeaderComponent={
           <View style={styles.listHeader}>
-            <OfflineModeIndicator />
+            <OfflineModeIndicator key={refreshKey} />
             <SearchFilterBar
               onPress={() => setFilterModalVisible(true)}
               activeFilterCount={activeFilterCount}
@@ -239,6 +246,7 @@ export default function ActivitiesPage() {
             onRefresh={handleRefresh}
             tintColor={COLOURS.primary}
             colors={[COLOURS.primary]}
+            progressBackgroundColor={COLOURS.card}
           />
         }
         ListFooterComponent={

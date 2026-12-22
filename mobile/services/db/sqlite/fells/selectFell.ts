@@ -1,4 +1,5 @@
-import { DB_TYPE } from "../constants"
+import { FellFromSearch } from "@/services/strava/search"
+import { DB_TYPE, SEARCH_LIMIT } from "../constants"
 import { Fell } from "../schema"
 import { requireDb } from "../setup"
 
@@ -11,6 +12,25 @@ export async function getFellsByIds(
   const rows = await db.getAllAsync<Fell>(
     "SELECT * FROM fells WHERE id IN (?)",
     [fellIds.join(",")],
+  )
+
+  return rows
+}
+
+export async function searchFells(
+  db: DB_TYPE,
+  search: string,
+): Promise<FellFromSearch[]> {
+  requireDb(db)
+
+  const rows = await db.getAllAsync<FellFromSearch>(
+    `SELECT id, name, country, elevation, latitude, longitude
+     FROM fells
+     WHERE name LIKE ?
+     ORDER BY CASE WHEN name LIKE ? THEN 0 ELSE 1 END,
+     name
+     LIMIT ?`,
+    [`%${search}%`, `${search}%`, SEARCH_LIMIT],
   )
 
   return rows

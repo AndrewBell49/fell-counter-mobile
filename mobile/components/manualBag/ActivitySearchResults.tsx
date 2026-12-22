@@ -3,7 +3,7 @@ import { COLOURS } from "@/constants/colours"
 import { ActivityFromSearch } from "@/services/strava/search"
 import { Ionicons } from "@expo/vector-icons"
 import React from "react"
-import { FlatList, Pressable, StyleSheet, View } from "react-native"
+import { Pressable, ScrollView, StyleSheet, View } from "react-native"
 import { formatDate } from "../activityTab/utils"
 import { Loading } from "../utils/Loading"
 
@@ -37,16 +37,13 @@ export function ActivitySearchResults({
           <Text style={styles.emptyText}>{emptyMessage}</Text>
         </View>
       ) : (
-        <FlatList
-          data={results}
-          keyExtractor={(item) => item.id.toString()}
-          keyboardShouldPersistTaps='handled'
-          nestedScrollEnabled
-          renderItem={({ item, index }) => {
+        <ScrollView keyboardShouldPersistTaps='handled' nestedScrollEnabled>
+          {results.map((item, index) => {
             const isLast = index === results.length - 1
 
             return (
               <Pressable
+                key={item.id.toString()}
                 style={({ pressed }) => [
                   styles.row,
                   !isLast && styles.rowBorder,
@@ -57,6 +54,11 @@ export function ActivitySearchResults({
                   <Text style={styles.name} numberOfLines={1}>
                     {item.name} {formatDate(item.date)}
                   </Text>
+                  {item.description && (
+                    <Text style={styles.description} numberOfLines={1}>
+                      {item.description}
+                    </Text>
+                  )}
                 </View>
 
                 <Ionicons
@@ -66,8 +68,8 @@ export function ActivitySearchResults({
                 />
               </Pressable>
             )
-          }}
-        />
+          })}
+        </ScrollView>
       )}
     </View>
   )
@@ -104,6 +106,12 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 15,
     fontWeight: "600",
+    color: COLOURS.text,
+    marginBottom: 2,
+  },
+  description: {
+    fontSize: 12,
+    fontWeight: "400",
     color: COLOURS.text,
     marginBottom: 2,
   },

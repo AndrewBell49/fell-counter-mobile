@@ -1,10 +1,11 @@
 ﻿import { RequestFn } from "@/hooks/useApi"
 import { SQLiteDatabase } from "expo-sqlite"
-import { sendBagUpdates } from "../strava/updateBags"
+import { ActivityFromSearch, FellFromSearch } from "../strava/search"
 import { DatabaseAdapter } from "./databaseAdapter"
 import { insertActivities } from "./sqlite/activity/insertActivity"
 import { removeActivities } from "./sqlite/activity/removeActivity"
-import { insertBags } from "./sqlite/bag/insertBag"
+import { searchActivities } from "./sqlite/activity/selectActivity"
+import { insertBags, updateBagId } from "./sqlite/bag/insertBag"
 import { removeBags } from "./sqlite/bag/removeBag"
 import { getMaxMinBagDate } from "./sqlite/bag/selectBag"
 import { selectBagById } from "./sqlite/bag/selectBagById"
@@ -15,6 +16,7 @@ import { removeFellClassifications } from "./sqlite/fellClassification/removeFel
 import { insertFells } from "./sqlite/fells/insertFell"
 import { removeFells } from "./sqlite/fells/removeFell"
 import { removeOrphanedFells } from "./sqlite/fells/removeOrphanedFells"
+import { getFellsByIds, searchFells } from "./sqlite/fells/selectFell"
 import {
   insertPendingSync,
   type NewPendingSync,
@@ -30,6 +32,8 @@ import type {
   FellClassification,
   PendingSync,
 } from "./sqlite/schema"
+import { addBag } from "./sqlite/sync/addBag"
+import { removeBag } from "./sqlite/sync/removeBag"
 import { applyDelta } from "./sqlite/sync/syncDelta"
 import type { SyncDelta } from "./sqlite/sync/types"
 import { getActivities } from "./sqlite/visuals/getActivities"
@@ -64,7 +68,16 @@ import type {
 } from "./types"
 
 export class SQLiteAdapter implements DatabaseAdapter {
-  constructor(private db: SQLiteDatabase) {}
+  database: SQLiteDatabase
+
+  constructor(private db: SQLiteDatabase) {
+    this.database = db
+  }
+
+  // General requests
+  getFellsByIds(fellIds: number[]): Promise<Fell[]> {
+    return getFellsByIds(this.db, fellIds)
+  }
 
   // Updating database
   insertFells(fells: Fell[] | Fell): Promise<void> {
@@ -189,27 +202,21 @@ export class SQLiteAdapter implements DatabaseAdapter {
     return getRecentActivity(this.db)
   }
 
+  updateBagId(currentId: number, newId: number): Promise<void> {
+    return updateBagId(this.db, currentId, newId)
+  }
   async removeBag(bagId: number, request: RequestFn): Promise<void> {
-    const bag = await selectBagById(this.db, bagId)
-    if (!bag) return
+    await removeBag(this.db, bagId, request)
+  }
+  async addBag(bag: Omit<Bag, "id">, request: RequestFn): Promise<void> {
+    await addBag(this.db, bag, request)
+  }
 
-    await removeBags(this.db, [bagId])
-
-    const status = await sendBagUpdates([], [bagId], request)
-
-    if (status === "RETRY") {
-      await this.insertPendingSync({
-        action: "REMOVE_BAG",
-        payload: JSON.stringify({
-          bagId,
-          fell_id: bag.fell_id,
-          activity_id: bag.activity_id,
-          bag_date: bag.bag_date,
-        }),
-        created_at: Date.now(),
-      })
-    } else if (status === "ERROR") {
-      await this.removePendingSyncByActionAndBagId("REMOVE_BAG", bagId)
-    }
+  // Searching
+  searchActivities(search: string): Promise<ActivityFromSearch[]> {
+    return searchActivities(this.db, search)
+  }
+  searchFells(search: string): Promise<FellFromSearch[]> {
+    return searchFells(this.db, search)
   }
 }

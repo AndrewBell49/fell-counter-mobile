@@ -2,11 +2,12 @@ import { COLOURS } from "@/constants/colours"
 import DateTimePicker from "@react-native-community/datetimepicker"
 import { useState } from "react"
 import { Platform, Pressable, StyleSheet } from "react-native"
+import { formatDate } from "../activityTab/utils"
 import { Text } from "../utils/Text"
 
 interface BagDatePickerProps {
-  date: Date
-  setDate: React.Dispatch<React.SetStateAction<Date>>
+  date: number
+  setDate: React.Dispatch<React.SetStateAction<number>>
 }
 
 export function BagDatePicker({ date, setDate }: BagDatePickerProps) {
@@ -15,11 +16,11 @@ export function BagDatePicker({ date, setDate }: BagDatePickerProps) {
   if (Platform.OS === "ios") {
     return (
       <DateTimePicker
-        value={date}
+        value={new Date(date)}
         mode='date'
         maximumDate={new Date()}
         onChange={(_, selected) => {
-          if (selected) setDate(selected)
+          if (selected) setDate(selected.setHours(12, 0, 0, 0))
         }}
       />
     )
@@ -28,17 +29,17 @@ export function BagDatePicker({ date, setDate }: BagDatePickerProps) {
   return (
     <>
       <Pressable style={styles.dateBtn} onPress={() => setShow(true)}>
-        <Text style={styles.dateText}>{date.toLocaleDateString("en-GB")}</Text>
+        <Text style={styles.dateText}>{formatDate(date)}</Text>
       </Pressable>
 
       {show && (
         <DateTimePicker
-          value={date}
+          value={new Date(date)}
           mode='date'
           maximumDate={new Date()}
           onChange={(_, selected) => {
             setShow(false)
-            if (selected) setDate(selected)
+            if (selected) setDate(selected.setHours(12, 0, 0, 0))
           }}
         />
       )}

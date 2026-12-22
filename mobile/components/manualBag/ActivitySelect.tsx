@@ -11,8 +11,8 @@ interface ActivitySelectProps {
   setSelectedActivity: React.Dispatch<
     React.SetStateAction<ActivityFromSearch | null>
   >
-  selectedBagDate: Date
-  setSelectedBagDate: React.Dispatch<React.SetStateAction<Date>>
+  selectedBagDate: number
+  setSelectedBagDate: React.Dispatch<React.SetStateAction<number>>
   fromActivity: boolean
   setFromActivity: React.Dispatch<React.SetStateAction<boolean>>
 }

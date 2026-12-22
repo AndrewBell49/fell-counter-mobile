@@ -39,12 +39,14 @@ export async function getActivityInfo(
       latitude: number
       longitude: number
       trig: boolean
+      manual: boolean
     }>(
-      `SELECT b.id AS bag_id, f.id AS fell_id, f.name AS fell_name, f.elevation, f.latitude, f.longitude, f.trig
+      `SELECT b.id AS bag_id, f.id AS fell_id, f.name AS fell_name, f.elevation, f.latitude, f.longitude, f.trig, b.manual
        FROM bags b
        INNER JOIN fells f ON b.fell_id = f.id
        WHERE b.activity_id = ?
-       ORDER BY b.bag_date ASC`,
+       ORDER BY b.bag_date ASC,
+       f.name`,
       [activityId],
     ),
   ])
@@ -67,6 +69,7 @@ export async function getActivityInfo(
       latitude: row.latitude,
       longitude: row.longitude,
       trig: row.trig,
+      manual: row.manual,
       bagOccurrence: fellCounts[row.fell_id],
     }
   })

@@ -11,7 +11,6 @@ export async function flushPendingSync(
   request: RequestFn,
 ): Promise<SyncStatus> {
   const pendingItems = await db.selectPendingSync()
-  console.log(pendingItems)
   if (pendingItems.length === 0) return "SUCCESS"
 
   const addBags: BagUpdateItem[] = []
@@ -25,7 +24,7 @@ export async function flushPendingSync(
       if (item.action === "ADD_BAG") {
         addBags.push({
           ...payload,
-          bag_date: new Date(payload.bag_date),
+          bag_date: payload.bag_date,
         })
         processedIds.push(item.id)
       } else if (item.action === "REMOVE_BAG") {
@@ -44,7 +43,15 @@ export async function flushPendingSync(
     return "SUCCESS"
   }
 
-  const syncStatus = await sendBagUpdates(addBags, removeBagIds, request)
+  const { status, bagMap } = await sendBagUpdates(
+    addBags,
+    removeBagIds,
+    request,
+  )
+
+  bagMap.forEach(async (tempIdReturned, newIdReturned) => {
+    await db.updateBagId(tempIdReturned, newIdReturned)
+  })
 
   // Tidy up database on SUCCESS or unrecoverable ERROR (e.g. 400/422 invalid payload)
   // On RETRY (offline / 5xx), keep data in the database
@@ -52,9 +59,9 @@ export async function flushPendingSync(
   // clean up the pending_sync entries. On ERROR, we clean them up too — if
   // the bag still exists on the server, it will be re-synced during the next
   // activity sync cycle (server is source of truth).
-  if (syncStatus === "SUCCESS" || syncStatus === "ERROR") {
+  if (status === "SUCCESS" || status === "ERROR") {
     await db.removePendingSyncByIds(processedIds)
   }
 
-  return syncStatus
+  return status
 }

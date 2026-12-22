@@ -54,7 +54,7 @@ export async function getActivityData(req: Request, res: Response) {
           ...activities.map((a) => a.id),
           ...removedActivities.map((a) => a),
           page ?? 0,
-        )
+        ) //TODO change this to work
 
   return res.json({
     items: activities,

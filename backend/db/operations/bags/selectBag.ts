@@ -16,6 +16,7 @@ export async function getAllActiveBags(
       activity_id: bags.activity_id,
       bag_date: bags.bag_date,
       fell_id: bags.fell_id,
+      manual: bags.manual,
     })
     .from(bags)
     .where(

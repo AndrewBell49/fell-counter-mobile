@@ -159,7 +159,7 @@ export async function saveBagsFromActivity(
     for (const pointFell of pointFells) {
       const state = fellBagStates.get(pointFell.id)
       const bagDate = new Date(
-        activityStartDate?.getTime() || times[0] + time * 1000,
+        (activityStartDate?.getTime() || times[0] * 1000) + time * 1000,
       )
 
       if (!state) {

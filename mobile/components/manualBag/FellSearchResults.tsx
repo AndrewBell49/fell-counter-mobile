@@ -4,7 +4,7 @@ import { M_TO_FT } from "@/constants/constants"
 import { FellFromSearch } from "@/services/strava/search"
 import { Ionicons } from "@expo/vector-icons"
 import React from "react"
-import { FlatList, Pressable, StyleSheet, View } from "react-native"
+import { Pressable, ScrollView, StyleSheet, View } from "react-native"
 import { Loading } from "../utils/Loading"
 
 interface FellSearchResultsProps {
@@ -31,24 +31,20 @@ export function FellSearchResults({
             message={"Searching fells..."}
             horizontalMessage={true}
           />
-          {/* <Text style={styles.stateText}>Searching fells...</Text> */}
         </View>
       ) : results.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyText}>{emptyMessage}</Text>
         </View>
       ) : (
-        <FlatList
-          data={results}
-          keyExtractor={(item) => item.id.toString()}
-          keyboardShouldPersistTaps='handled'
-          nestedScrollEnabled
-          renderItem={({ item, index }) => {
+        <ScrollView keyboardShouldPersistTaps='handled' nestedScrollEnabled>
+          {results.map((item, index) => {
             const elevationFeet = Math.round(item.elevation * M_TO_FT)
             const isLast = index === results.length - 1
 
             return (
               <Pressable
+                key={item.id.toString()}
                 style={({ pressed }) => [
                   styles.row,
                   !isLast && styles.rowBorder,
@@ -75,8 +71,8 @@ export function FellSearchResults({
                 />
               </Pressable>
             )
-          }}
-        />
+          })}
+        </ScrollView>
       )}
     </View>
   )

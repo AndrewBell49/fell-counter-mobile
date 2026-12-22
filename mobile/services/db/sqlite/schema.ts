@@ -76,8 +76,9 @@ export interface Activity {
 export interface Bag {
   id: number
   fell_id: number
-  activity_id: number
+  activity_id: number | null
   bag_date: number
+  manual: boolean
 }
 
 export interface PendingSync {

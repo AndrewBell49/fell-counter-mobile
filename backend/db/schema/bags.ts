@@ -21,11 +21,10 @@ export const bags = pgTable(
     user_id: integer()
       .notNull()
       .references(() => users.id),
-    activity_id: bigint({ mode: "number" })
-      .notNull()
-      .references(() => activities.id),
+    activity_id: bigint({ mode: "number" }).references(() => activities.id),
     bag_sequence: integer().notNull(),
     bag_date: timestamp().notNull(),
+    manual: boolean().notNull().default(false),
     updated_at: timestamp().notNull().defaultNow(),
     active: boolean().notNull().default(true),
   },

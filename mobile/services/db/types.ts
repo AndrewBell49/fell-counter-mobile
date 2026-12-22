@@ -67,10 +67,11 @@ export interface IGetActivityDistanceInDateOrder extends Record<
 }
 
 export interface IBagInfo {
+  id: number
   date: string | number
-  activityName: string
-  activityId: number
-  sport: string
+  activityName: string | null
+  activityId: number | null
+  sport: string | null
 }
 
 export interface IClassificationInfo {
@@ -105,6 +106,7 @@ export interface IActivityBaggedFell {
   longitude: number
   trig: boolean
   bagOccurrence: number
+  manual: boolean
 }
 
 export interface IGetActivityInfo {

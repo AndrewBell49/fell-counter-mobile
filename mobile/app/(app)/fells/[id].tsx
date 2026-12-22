@@ -8,6 +8,7 @@ import { Text } from "@/components/utils/Text"
 import { Visual } from "@/components/utils/Visual"
 import { COLOURS } from "@/constants/colours"
 import { M_TO_FT } from "@/constants/constants"
+import { useApi } from "@/hooks/useApi"
 import { useDatabase } from "@/hooks/useDatabase"
 import { IGetFellInfo } from "@/services/db/types"
 import { getDetailDepth } from "@/services/navigation/detailNavigation"
@@ -23,6 +24,7 @@ export default function FellDetailsScreen() {
   const fellId = Number(id)
   const currentDetailDepth = getDetailDepth(detailDepth)
 
+  const { request } = useApi()
   const database = useDatabase()
   const [fellInfo, setFellInfo] = useState<IGetFellInfo | undefined | null>(
     null,
@@ -99,6 +101,12 @@ export default function FellDetailsScreen() {
           fellInfo={fellInfo}
           fellId={fellId}
           detailDepth={currentDetailDepth}
+          removeBag={async (bagId) => {
+            await database.removeBag(bagId, request)
+            database.getFellInfo(fellId).then((fellInfo) => {
+              setFellInfo(fellInfo)
+            })
+          }}
         />
 
         <Classifications fellInfo={fellInfo} />

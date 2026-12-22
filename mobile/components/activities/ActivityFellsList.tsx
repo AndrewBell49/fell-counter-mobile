@@ -98,7 +98,10 @@ export default function ActivityFellsList({
               )}
 
               <View style={styles.fellDetails}>
-                <Text style={styles.fellTitle}>{bag.fellName}</Text>
+                <Text style={styles.fellTitle}>
+                  {bag.fellName}
+                  {bag.manual ? " (manually added)" : ""}
+                </Text>
                 <Text style={styles.bagOccurrenceText}>
                   {isMultiple
                     ? `${bag.elevation}m • ${getOrdinalSuffix(bag.bagOccurrence)} bag of this fell for this activity`

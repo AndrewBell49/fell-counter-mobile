@@ -2,13 +2,22 @@ import { ActivitySelect } from "@/components/manualBag/ActivitySelect"
 import { FellSelect } from "@/components/manualBag/FellSelect"
 import { SelectedFellInfo } from "@/components/manualBag/SelectedFellInfo"
 import { Button } from "@/components/utils/Button"
+import HeaderBar from "@/components/utils/HeaderBar"
+import { Loading } from "@/components/utils/Loading"
 import { Text } from "@/components/utils/Text"
 import { COLOURS } from "@/constants/colours"
 import { useApi } from "@/hooks/useApi"
 import { useDatabase } from "@/hooks/useDatabase"
 import { ActivityFromSearch, FellFromSearch } from "@/services/strava/search"
-import { useState } from "react"
-import { StyleSheet, View } from "react-native"
+import { Stack } from "expo-router"
+import React, { useState } from "react"
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native"
 
 export default function ManualBagScreen() {
   const { request } = useApi()
@@ -17,61 +26,86 @@ export default function ManualBagScreen() {
   const [selectedFell, setSelectedFell] = useState<FellFromSearch | null>(null)
   const [selectedActivity, setSelectedActivity] =
     useState<ActivityFromSearch | null>(null)
-  const [selectedBagDate, setSelectedBagDate] = useState(new Date())
+  const [selectedBagDate, setSelectedBagDate] = useState(new Date().getTime())
   const [fromActivity, setFromActivity] = useState(false)
   const canConfirm = Boolean(
     selectedFell && ((fromActivity && selectedActivity) || !fromActivity),
   )
+  const [status, setStatus] = useState<"loading" | "error" | "normal">("normal")
+
+  function resetForm() {
+    setSelectedFell(null)
+    setSelectedActivity(null)
+    setSelectedBagDate(new Date().getTime())
+    setFromActivity(false)
+    setStatus("normal")
+  }
 
   async function confirmBag() {
-    if (canConfirm) {
-      // const resp = await sendBagUpdates(
-      //   [
-      //     {
-      //       fell_id: selectedFell.id,
-      //       activity_id: fromActivity ? selectedActivity.id : null,
-      //       bag_sequence: -1,
-      //       bag_date: fromActivity
-      //         ? selectedActivity.date
-      //         : selectedBagDate.getTime(),
-      //     },
-      //   ],
-      //   [],
-      //   request,
-      // )
-      //   if (!database || !canConfirm) return
-      // // Execute database deletion
-      // await database.removeBag(bagId, request)
-      // // Update state locally
-      // setActivityInfo({
-      //   ...activityInfo,
-      //   baggedFells: activityInfo.baggedFells.filter(
-      //     (bag) => bag.bagId !== bagId,
-      //   ),
-      // })
-      // }
+    if (canConfirm && database) {
+      setStatus("loading")
+      try {
+        await database.addBag(
+          {
+            fell_id: selectedFell.id,
+            activity_id: fromActivity ? selectedActivity.id : null,
+            bag_date: fromActivity ? selectedActivity.date : selectedBagDate,
+            manual: true,
+          },
+          request,
+        )
+        resetForm()
+      } catch (error) {
+        setStatus("error")
+        console.error("Failed to add bag:", error)
+      }
     }
   }
 
   return (
     <View style={styles.container}>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.titleText}>
-        Manually add a fell you have climbed
-      </Text>
-      <FellSelect
-        selectedFell={selectedFell}
-        setSelectedFell={setSelectedFell}
-      />
-      <SelectedFellInfo fell={selectedFell} />
-      <ActivitySelect
-        selectedActivity={selectedActivity}
-        setSelectedActivity={setSelectedActivity}
-        selectedBagDate={selectedBagDate}
-        setSelectedBagDate={setSelectedBagDate}
-        fromActivity={fromActivity}
-        setFromActivity={setFromActivity}
-      />
-      <Button text='Confirm' onPress={confirmBag} disabled={!canConfirm} />
+      <Stack.Screen options={{ headerShown: false }} />
+
+      <HeaderBar text={"Manual Bag"} />
+
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps='handled'
+          keyboardDismissMode='on-drag'>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={styles.titleText}>
+            Manually add a fell you have climbed
+          </Text>
+          <FellSelect
+            selectedFell={selectedFell}
+            setSelectedFell={setSelectedFell}
+          />
+          <SelectedFellInfo fell={selectedFell} />
+          <ActivitySelect
+            selectedActivity={selectedActivity}
+            setSelectedActivity={setSelectedActivity}
+            selectedBagDate={selectedBagDate}
+            setSelectedBagDate={setSelectedBagDate}
+            fromActivity={fromActivity}
+            setFromActivity={setFromActivity}
+          />
+          <Button text='Confirm' onPress={confirmBag} disabled={!canConfirm} />
+          {status == "loading" && (
+            <Loading
+              message={"Creating bag..."}
+              size={25}
+              horizontalMessage={true}
+            />
+          )}
+          {status == "error" && (
+            <Text>
+              Error when creating bag. Please try again or come back later
+            </Text>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   )
 }
@@ -79,9 +113,16 @@ export default function ManualBagScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    gap: 28,
     backgroundColor: COLOURS.background,
-    padding: 6,
+  },
+  flex: {
+    flex: 1,
+  },
+  content: {
+    flexGrow: 1,
+    gap: 28,
+    padding: 20,
+    paddingBottom: 40,
   },
   titleText: {
     fontSize: 22,

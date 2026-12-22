@@ -13,6 +13,7 @@ export interface FellFromSearch {
 export interface ActivityFromSearch {
   id: number
   name: string
+  description: string | null
   date: number
 }
 
@@ -22,6 +23,7 @@ export async function getFellSearchResults(
 ): Promise<FellFromSearch[]> {
   const data = await request<{ fells: FellFromSearch[] }>({
     url: `${SERVER_URL}/strava/search-fells?search=${search}`,
+    retries: 2,
   })
   return data.fells
 }

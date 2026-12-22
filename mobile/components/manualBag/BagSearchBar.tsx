@@ -1,6 +1,8 @@
 import { SearchBarInput } from "@/components/activityTab/SearchBarInput"
+import { useOfflineMode } from "@/context/OfflineModeContext"
 import { RequestFn, useApi } from "@/hooks/useApi"
-import { useEffect } from "react"
+import { ApiError } from "@/services/errors/apiError"
+import React, { useEffect } from "react"
 
 interface SearchBarProps<T> {
   search: string
@@ -11,8 +13,10 @@ interface SearchBarProps<T> {
   setSelectedItem: React.Dispatch<React.SetStateAction<T | null>>
   isSearching: boolean
   setIsSearching: React.Dispatch<React.SetStateAction<boolean>>
-  searchFunction: (search: string, request: RequestFn) => Promise<T[]>
+  searchFunction: ((search: string, request: RequestFn) => Promise<T[]>) | null
+  databaseSearch: (search: string) => Promise<T[]>
   placeholder?: string
+  setFromLocal: React.Dispatch<React.SetStateAction<boolean>>
 }
 
 export default function BagSearchBar<T>({
@@ -25,15 +29,33 @@ export default function BagSearchBar<T>({
   isSearching,
   setIsSearching,
   searchFunction,
+  databaseSearch,
   placeholder = "Search fells...",
+  setFromLocal,
 }: SearchBarProps<T>) {
   const { request } = useApi()
+  const { isOffline } = useOfflineMode()
   const showResults = isSearching && search.trim().length > 0
 
   async function getSearch() {
-    const fromSearch = await searchFunction(search, request)
-    setItems(fromSearch)
-    setLoadingSearch(false)
+    try {
+      if (!searchFunction) {
+        throw new ApiError(0, "No search function")
+      }
+      if (isOffline) {
+        throw new ApiError(0, "Already offline")
+      }
+      const fromSearch = await searchFunction(search, request)
+      setFromLocal(false)
+      setItems(fromSearch)
+      setLoadingSearch(false)
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      const fromSearch = await databaseSearch(search)
+      setFromLocal(true)
+      setItems(fromSearch)
+      setLoadingSearch(false)
+    }
   }
 
   useEffect(() => {
