@@ -10,6 +10,7 @@ export const lightTheme = {
   cardSecondary: "#B9D1DC",
   shadow: "#000000",
   transparent: "#00000000",
+  error: "#E53935",
 }
 
 export const darkTheme = {
@@ -24,6 +25,7 @@ export const darkTheme = {
   cardSecondary: "#38454F",
   shadow: "#000000",
   transparent: "#00000000",
+  error: "#E53935",
 }
 
 export type ThemeColours = typeof lightTheme

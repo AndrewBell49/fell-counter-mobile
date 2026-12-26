@@ -25,9 +25,6 @@ export async function sendBagUpdates(
       url: `${SERVER_URL}/strava/update-bags`,
       options: {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
         body: JSON.stringify({
           addBags: addBags,
           removeBagIds,

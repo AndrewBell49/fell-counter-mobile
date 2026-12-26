@@ -18,6 +18,7 @@ import { verifyStravaWebhook } from "./routes/webhook/verifyWebhook"
 import { handleStravaWebhook } from "./routes/webhook/handleWebhook"
 import { checkIsDormantUser } from "../db/schema/users"
 import { getFellSearch } from "./routes/fellSearch"
+import { handleRecheckActivity } from "./routes/recheckActivity"
 
 const router = Router()
 
@@ -45,16 +46,15 @@ router.post("/update-activities", (req, res) => {
   })
 
   // full check if user is inactive coming back
-  // if (
-  //   res.locals.user.first_update ||
-  //   !res.locals.user.data_back_checked ||
-  //   dormantUser
-  // ) {
-  //   updateActivitiesFull(res.locals.user, dormantUser)
-  // } else {
-  //   updateActivitiesQuick(res.locals.user)
-  // }
-  updateActivitiesFull(res.locals.user, dormantUser)
+  if (
+    res.locals.user.first_update ||
+    !res.locals.user.data_back_checked ||
+    dormantUser
+  ) {
+    updateActivitiesFull(res.locals.user, dormantUser)
+  } else {
+    updateActivitiesQuick(res.locals.user)
+  }
 })
 router.post("/update-bags", handleUpdateBags)
 router.get("/update-activities/status", (req, res) => {
@@ -70,6 +70,7 @@ router.get("/activity-data/:page", getActivityData)
 router.get("/classification-data/:page", getClassificationData)
 router.get("/fell-data/:page", getFellData)
 router.get("/search-fells", getFellSearch)
+router.post("/recheck-activity/:activityId", handleRecheckActivity)
 
 // Error handling middleware
 const errorHandler: ErrorRequestHandler = (err, req, res, next) => {

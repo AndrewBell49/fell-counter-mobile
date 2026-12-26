@@ -27,6 +27,7 @@ export async function saveBagsFromActivity(
   user: User,
   activityId: number,
   activityStartDate: Date | null,
+  refresh: boolean = false,
 ) {
   const accessToken = await getAccessTokenFromUser(user)
 
@@ -193,6 +194,14 @@ export async function saveBagsFromActivity(
       }
       // Otherwise: already bagged and hasn't exited, or hit max — skip
     }
+  }
+
+  if (refresh) {
+    const previousBags = await getActiveBagsForActivity(activityId)
+    await deactivateBags(
+      user.id,
+      previousBags.map((b) => b.id),
+    )
   }
 
   await Promise.all(

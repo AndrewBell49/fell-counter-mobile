@@ -1,6 +1,7 @@
 import ActivityFellsList from "@/components/activities/ActivityFellsList"
 import ActivityOverview from "@/components/activities/ActivityOverview"
-import { Button } from "@/components/utils/Button"
+import ManualBagButton from "@/components/activities/ManualBagButton"
+import RecheckActivityButton from "@/components/activities/RecheckActivityButton"
 import HeaderBar from "@/components/utils/HeaderBar"
 import { Loading } from "@/components/utils/Loading"
 import { Text } from "@/components/utils/Text"
@@ -10,7 +11,7 @@ import { useApi } from "@/hooks/useApi"
 import { useDatabase } from "@/hooks/useDatabase"
 import { IGetActivityInfo } from "@/services/db/types"
 import { getDetailDepth } from "@/services/navigation/detailNavigation"
-import { router, Stack, useLocalSearchParams } from "expo-router"
+import { Stack, useLocalSearchParams } from "expo-router"
 import React, { useEffect, useState } from "react"
 import { ScrollView, StyleSheet, View } from "react-native"
 
@@ -27,6 +28,7 @@ export default function ActivityDetailsScreen() {
   const [activityInfo, setActivityInfo] = useState<
     IGetActivityInfo | undefined | null
   >(null)
+  const [recheck, setRecheck] = useState(0)
 
   useEffect(() => {
     if (!database || isNaN(activityId)) return
@@ -34,7 +36,7 @@ export default function ActivityDetailsScreen() {
     database.getActivityInfo(activityId).then((info) => {
       setActivityInfo(info)
     })
-  }, [database, activityId])
+  }, [database, activityId, recheck])
 
   const handleRemoveBag = async (bagId: number) => {
     if (!database || !activityInfo) return
@@ -78,24 +80,20 @@ export default function ActivityDetailsScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <ActivityOverview activityInfo={activityInfo} />
 
-        <View style={styles.bagButton}>
-          <Text style={styles.bagText}>Bag not picked up below?</Text>
-          <Button
-            text='Bag fell'
-            onPress={() =>
-              router.push({
-                pathname: "/manual-bag",
-                params: { activityId: id },
-              })
-            }
-          />
-        </View>
+        <ManualBagButton text={"Bag not picked up below?"} activityId={id} />
 
         <ActivityFellsList
           baggedFells={activityInfo.baggedFells}
           onRemoveBag={handleRemoveBag}
           activityId={activityInfo.id}
           detailDepth={currentDetailDepth}
+        />
+
+        <RecheckActivityButton
+          activityId={id}
+          onRecheck={() => {
+            setRecheck((value) => value + 1)
+          }}
         />
       </ScrollView>
     </View>
@@ -108,7 +106,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLOURS.background,
   },
   content: {
-    padding: 20,
+    padding: 10,
   },
   bagText: {
     fontSize: 18,

@@ -44,10 +44,6 @@ export default function ManualBagScreen() {
     async function prepopulate() {
       try {
         const fellIdNum = Number(fellId)
-        const activityIdNum = Number(activityId)
-        console.log(fellIdNum)
-        console.log(activityIdNum)
-
         if (fellIdNum) {
           const fell = await database.getFellById(fellIdNum)
           if (fell) {
@@ -61,7 +57,12 @@ export default function ManualBagScreen() {
             })
           }
         }
+      } catch (error) {
+        console.error(`Failed to prepopulate fell id ${fellId} bag: ${error}`)
+      }
 
+      try {
+        const activityIdNum = Number(activityId)
         if (activityIdNum) {
           const activity = await database.getActivityById(activityIdNum)
           if (activity) {
@@ -76,7 +77,9 @@ export default function ManualBagScreen() {
           }
         }
       } catch (error) {
-        console.error("Failed to prepopulate manual bag:", error)
+        console.error(
+          `Failed to prepopulate activity id ${activityId} bag: ${error}`,
+        )
       }
     }
 

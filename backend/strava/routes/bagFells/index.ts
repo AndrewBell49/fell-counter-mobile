@@ -32,7 +32,7 @@ export async function handleUpdateBags(req: Request, res: Response) {
       (b) =>
         !bagMap.values().toArray().includes(b.id) &&
         b.activity_id === tempBag.activity_id &&
-        b.bag_date.getTime() === tempBag.bag_date &&
+        b.bag_date?.getTime() === tempBag.bag_date &&
         b.fell_id === tempBag.fell_id &&
         b.bag_sequence === tempBag.bag_sequence,
     )

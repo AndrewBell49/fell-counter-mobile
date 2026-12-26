@@ -117,7 +117,11 @@ export default function ActivityFellsList({
                   e.stopPropagation()
                   handleRemovePress(bag)
                 }}>
-                <Ionicons name='trash-outline' size={20} color='#e53935' />
+                <Ionicons
+                  name='trash-outline'
+                  size={20}
+                  color={COLOURS.error}
+                />
               </Pressable>
             </Pressable>
           )

@@ -146,3 +146,16 @@ export async function getAllActivityIdsForUpdate(
 
   return result.map((result) => result.id)
 }
+
+export async function checkActivityFromUser(
+  activityId: number,
+  userId: number,
+) {
+  const result = await db
+    .select()
+    .from(activities)
+    .where(and(eq(activities.id, activityId), eq(activities.user_id, userId)))
+
+  if (result.length === 0) return false
+  return true
+}

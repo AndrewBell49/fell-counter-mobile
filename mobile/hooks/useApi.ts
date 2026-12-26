@@ -46,7 +46,7 @@ export function useApi() {
         if (err instanceof ApiError) throw err
         lastError = new ApiError(0, getError(err).message) // network/unknown error
       }
-      if (i < RETRIES) {
+      if (i < retries) {
         await sleep(
           Math.min(MAX_SLEEP, 100 * Math.pow(2, i)) + 100 * Math.random(),
         )

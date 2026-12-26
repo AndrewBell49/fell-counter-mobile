@@ -1,8 +1,8 @@
+import ManualBagButton from "@/components/activities/ManualBagButton"
 import BagCard from "@/components/fells/BagCard"
 import Classifications from "@/components/fells/Classifications"
 import TerrainMap from "@/components/fells/TerrainMap"
 import TrigpointInfo from "@/components/fells/TrigpointInfo"
-import { Button } from "@/components/utils/Button"
 import HeaderBar from "@/components/utils/HeaderBar"
 import { Loading } from "@/components/utils/Loading"
 import { Text } from "@/components/utils/Text"
@@ -13,7 +13,7 @@ import { useApi } from "@/hooks/useApi"
 import { useDatabase } from "@/hooks/useDatabase"
 import { IGetFellInfo } from "@/services/db/types"
 import { getDetailDepth } from "@/services/navigation/detailNavigation"
-import { router, Stack, useLocalSearchParams } from "expo-router"
+import { Stack, useLocalSearchParams } from "expo-router"
 import React, { useEffect, useState } from "react"
 import { ScrollView, StyleSheet, View } from "react-native"
 
@@ -98,20 +98,10 @@ export default function FellDetailsScreen() {
 
         <TrigpointInfo trigs={fellInfo.trigs} />
 
-        <View style={styles.bagButton}>
-          <Text style={styles.bagText}>
-            Bag not shown below, or didn't Strava an activity?
-          </Text>
-          <Button
-            text='Bag fell'
-            onPress={() =>
-              router.push({
-                pathname: "/manual-bag",
-                params: { fellId: id },
-              })
-            }
-          />
-        </View>
+        <ManualBagButton
+          text={"Bag not shown below, or didn't Strava an activity?"}
+          fellId={id}
+        />
 
         <BagCard
           fellInfo={fellInfo}
@@ -137,7 +127,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLOURS.background,
   },
   content: {
-    padding: 20,
+    padding: 10,
   },
   fellTitle: {
     fontSize: 28,
