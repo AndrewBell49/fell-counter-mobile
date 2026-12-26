@@ -1,8 +1,10 @@
 import SafeScreen from "@/components/SafeScreen"
+import { Button } from "@/components/utils/Button"
 import { Loading } from "@/components/utils/Loading"
+import { Text } from "@/components/utils/Text"
 import { COLOURS } from "@/constants/colours"
 import { OfflineModeContext } from "@/context/OfflineModeContext"
-import { useUpdateActivities } from "@/hooks/useUpdateActivities"
+import { useUpdateActivitiesContext } from "@/context/UpdateActivitiesContext"
 import { Ionicons } from "@expo/vector-icons"
 import { Tabs } from "expo-router"
 import React, { useEffect } from "react"
@@ -17,7 +19,8 @@ export default function TabLayout() {
     isOffline,
     isDormant,
     isFirstUpdate,
-  } = useUpdateActivities()
+    error,
+  } = useUpdateActivitiesContext()
 
   useEffect(() => {
     trigger()
@@ -28,6 +31,20 @@ export default function TabLayout() {
       updateDatabaseData()
     }
   }, [status, isReady, updateDatabaseData])
+
+  if (status === "failed") {
+    return (
+      <SafeScreen>
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorTitle}>Could not sync your data</Text>
+          <Text style={styles.errorMessage}>
+            {error ?? "Something went wrong while updating your activities."}
+          </Text>
+          <Button text='Try again' onPress={trigger} />
+        </View>
+      </SafeScreen>
+    )
+  }
 
   if (status !== "ready") {
     let subMessage = undefined
@@ -128,5 +145,24 @@ const styles = StyleSheet.create({
   },
   tabsContainer: {
     flex: 1,
+  },
+  errorContainer: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    padding: 24,
+    backgroundColor: COLOURS.background,
+  },
+  errorTitle: {
+    color: COLOURS.text,
+    fontSize: 20,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  errorMessage: {
+    color: COLOURS.textLight,
+    fontSize: 15,
+    textAlign: "center",
   },
 })

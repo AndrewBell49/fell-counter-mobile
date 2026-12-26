@@ -1,4 +1,5 @@
 import { DatabaseContext } from "@/context/DatabaseContext"
+import { dropTablesAndSetup } from "@/services/db/sqlite/reset"
 import {
   Activity,
   Bag,
@@ -32,6 +33,26 @@ export function useUpdateActivities() {
     setIsOffline(true)
     setStatus("ready")
   }, [])
+
+  async function resetDatabase() {
+    if (!database) return
+    try {
+      const res = await request<{ success: boolean }>({
+        url: `${SERVER_URL}/strava/test`,
+        options: { method: "GET" },
+        retries: 2,
+      })
+      if (res.success) {
+        await dropTablesAndSetup(database.db)
+        setStatus("running")
+        await updateDatabaseData(true)
+        return true
+      }
+    } catch (error) {
+      console.log("Error resetting database", error)
+    }
+    return false
+  }
 
   async function pollStatus() {
     try {
@@ -211,6 +232,11 @@ export function useUpdateActivities() {
       error: "",
       isOffline: false,
       isReady: true,
+      isFirstUpdate: false,
+      isDormant: false,
+      resetDatabase: async () => {
+        return true
+      },
     }
   }
 
@@ -223,5 +249,6 @@ export function useUpdateActivities() {
     isReady,
     isFirstUpdate,
     isDormant,
+    resetDatabase,
   }
 }

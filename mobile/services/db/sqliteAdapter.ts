@@ -84,7 +84,7 @@ import type {
 } from "./types"
 
 export class SQLiteAdapter implements DatabaseAdapter {
-  constructor(private db: SQLiteDatabase) {}
+  constructor(public db: SQLiteDatabase) {}
 
   // General requests
   getFellsByIds(fellIds: number[]): Promise<Fell[]> {

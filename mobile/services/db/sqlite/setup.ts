@@ -3,9 +3,12 @@ import * as SQLite from "expo-sqlite"
 import type { DB_TYPE } from "./constants"
 import { DB_NAME } from "./constants"
 
-export async function setupDatabase(): Promise<SQLite.SQLiteDatabase> {
-  // await resetDatabase()
-  const db = await SQLite.openDatabaseAsync(DB_NAME)
+export async function setupDatabase(
+  db?: SQLite.SQLiteDatabase,
+): Promise<SQLite.SQLiteDatabase> {
+  if (!db) {
+    db = await SQLite.openDatabaseAsync(DB_NAME)
+  }
 
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS fells (
@@ -89,8 +92,7 @@ export function requireDb(db: DB_TYPE): asserts db is NonNullable<DB_TYPE> {
   if (!db) throw new Error("Database not initialised")
 }
 
-export async function resetDatabase(): Promise<void> {
+async function totalDatabaseReset(): Promise<void> {
   await SQLite.deleteDatabaseAsync(DB_NAME)
   await deleteItem("lastUpdated")
-  console.log("Reset Database")
 }

@@ -1,4 +1,5 @@
 import { RequestFn } from "@/hooks/useApi"
+import * as SQLite from "expo-sqlite"
 import { ActivityFromSearch, FellFromSearch } from "../strava/search"
 import { NewPendingSync } from "./sqlite/pendingSync/insertPendingSync"
 import type {
@@ -29,6 +30,8 @@ import type {
 } from "./types"
 
 export interface DatabaseAdapter {
+  db: SQLite.SQLiteDatabase
+
   // General requests
   getFellsByIds(fellIds: number[]): Promise<Fell[]>
   getFellById(fellId: number): Promise<Fell | null>

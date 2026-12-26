@@ -40,10 +40,7 @@ export default function RecheckActivityButton({
       onRecheck()
     } catch (error) {
       const message =
-        error instanceof Error
-          ? error.message
-          : "Something went wrong while rechecking the activity."
-
+        "Something went wrong while rechecking the activity. Please try again later"
       Alert.alert("Recheck failed", message, [{ text: "OK" }])
     }
   }

@@ -2,6 +2,7 @@ import ActivityFilters from "@/components/menu/ActivityFilters"
 import IncludeTrigs from "@/components/menu/IncludeTrigs"
 import { LogoutButton } from "@/components/menu/LogoutButton"
 import { ProfilePicture } from "@/components/menu/ProfilePicture"
+import RefreshData from "@/components/menu/RefreshData"
 import { OfflineModeIndicator } from "@/components/OfflineModeIndicator"
 import { Button } from "@/components/utils/Button"
 import { COLOURS } from "@/constants/colours"
@@ -23,6 +24,7 @@ export default function ExtrasScreen() {
       />
       <IncludeTrigs />
       <ActivityFilters />
+      <RefreshData />
       <LogoutButton />
     </ScrollView>
   )

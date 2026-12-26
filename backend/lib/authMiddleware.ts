@@ -46,7 +46,9 @@ export async function authMiddleware(
   if (!match) return res.status(401).json({ error: "Missing bearer token" })
 
   try {
-    const payload = await verifyToken(match[1], { secretKey: ENV.clerkSecretKey })
+    const payload = await verifyToken(match[1], {
+      secretKey: ENV.clerkSecretKey,
+    })
     const clerkUserId = payload.sub
     if (!clerkUserId) {
       return res.status(401).json({ error: "Invalid Clerk token subject" })

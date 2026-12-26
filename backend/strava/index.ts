@@ -27,8 +27,11 @@ router.post("/webhook", handleStravaWebhook)
 
 router.use(authMiddleware)
 
+router.get("/test", (_, res) => {
+  return res.status(200).json({ success: true })
+})
 // All routes below
-router.post("/update-activities", (req, res) => {
+router.post("/update-activities", (_, res) => {
   if (activeJobs.get(res.locals.user.clerk_id)?.status === "running") {
     return res
       .status(409)
@@ -57,7 +60,7 @@ router.post("/update-activities", (req, res) => {
   }
 })
 router.post("/update-bags", handleUpdateBags)
-router.get("/update-activities/status", (req, res) => {
+router.get("/update-activities/status", (_, res) => {
   const job = activeJobs.get(res.locals.user.clerk_id)
   res.json({ status: job?.status ?? "idle" })
 })
