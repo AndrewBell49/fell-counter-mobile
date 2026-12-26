@@ -1,10 +1,7 @@
 import { Request, Response } from "express"
 import { getIntParam, getNullOrDateParam } from "../params"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
-import {
-  getAllActiveClassifications,
-  getAllInactiveClassificationIds,
-} from "../../../db/operations/classifications/selectClassification"
+import { getClassificationDelta } from "../../../db/operations/classifications/selectClassification"
 
 export async function getClassificationData(req: Request, res: Response) {
   const page = getIntParam(req, res, "page")
@@ -23,33 +20,30 @@ export async function getClassificationData(req: Request, res: Response) {
       .status(400)
       .json({ error: "currentDate must be after lastUpdated" })
 
-  const classifications = await getAllActiveClassifications(
-    page,
-    lastUpdated,
-    currentDate,
-  )
+  const rows = await getClassificationDelta(page, lastUpdated, currentDate)
 
-  const removedClassifications = (
-    await getAllInactiveClassificationIds(page, lastUpdated, currentDate)
-  ).map((classification) => classification.id)
+  const items = []
+  const removedItems: number[] = []
 
-  const finished =
-    classifications.length < ROW_RETURN_LIMIT &&
-    removedClassifications.length < ROW_RETURN_LIMIT
+  for (const row of rows) {
+    if (row.is_active) {
+      items.push({
+        id: row.id,
+        name: row.name,
+        description: row.description,
+      })
+    } else {
+      removedItems.push(row.id)
+    }
+  }
 
+  const finished = rows.length < ROW_RETURN_LIMIT
   const nextCursor =
-    finished ||
-    (classifications.length === 0 && removedClassifications.length === 0)
-      ? null
-      : Math.max(
-          ...classifications.map((c) => c.id),
-          ...removedClassifications.map((c) => c),
-          page ?? 0,
-        )
+    finished || rows.length === 0 ? null : rows[rows.length - 1].id
 
   return res.json({
-    items: classifications,
-    removed_items: removedClassifications,
+    items,
+    removed_items: removedItems,
     finished,
     nextCursor,
     nextUpdate: currentDate,

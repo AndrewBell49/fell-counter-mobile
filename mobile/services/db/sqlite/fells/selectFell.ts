@@ -17,6 +17,19 @@ export async function getFellsByIds(
   return rows
 }
 
+export async function getFellById(
+  db: DB_TYPE,
+  fellId: number,
+): Promise<Fell | null> {
+  requireDb(db)
+
+  const row = await db.getFirstAsync<Fell>("SELECT * FROM fells WHERE id = ?", [
+    fellId,
+  ])
+
+  return row
+}
+
 export async function searchFells(
   db: DB_TYPE,
   search: string,

@@ -11,8 +11,8 @@ interface ActivitySelectProps {
   setSelectedActivity: React.Dispatch<
     React.SetStateAction<ActivityFromSearch | null>
   >
-  selectedBagDate: number
-  setSelectedBagDate: React.Dispatch<React.SetStateAction<number>>
+  selectedBagDate: number | null
+  setSelectedBagDate: React.Dispatch<React.SetStateAction<number | null>>
   fromActivity: boolean
   setFromActivity: React.Dispatch<React.SetStateAction<boolean>>
 }
@@ -28,9 +28,7 @@ export function ActivitySelect({
   return (
     <View style={{ gap: 16 }}>
       <View style={styles.container}>
-        <Text style={styles.label} numberOfLines={1} adjustsFontSizeToFit>
-          Was this bag from a Strava activity?
-        </Text>
+        <Text style={styles.label}>Was this bag from a Strava activity?</Text>
         <SliderDouble<boolean>
           style={styles.slider}
           options={[
@@ -44,7 +42,7 @@ export function ActivitySelect({
 
       {fromActivity ? (
         <>
-          <Text>Search for the strava activity:</Text>
+          <Text style={styles.subLabel}>Search for the strava activity:</Text>
           <ActivitySearch
             selectedActivity={selectedActivity}
             setSelectedActivity={setSelectedActivity}
@@ -52,7 +50,9 @@ export function ActivitySelect({
         </>
       ) : (
         <>
-          <Text>Select the date you bagged the fell on:</Text>
+          <Text style={styles.subLabel}>
+            Select the date you bagged the fell on (optional)
+          </Text>
           <BagDatePicker date={selectedBagDate} setDate={setSelectedBagDate} />
         </>
       )}
@@ -64,14 +64,19 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 16,
+    justifyContent: "space-between",
+    gap: 12,
   },
   label: {
-    flexShrink: 1,
+    fontSize: 16,
+    flex: 1,
+  },
+  subLabel: {
+    fontSize: 16,
   },
   slider: {
-    width: 140,
+    width: 110,
+    flexShrink: 0,
     marginTop: 0,
     alignSelf: "auto",
   },

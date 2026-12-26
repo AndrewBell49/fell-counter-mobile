@@ -1,8 +1,5 @@
 import { Request, Response } from "express"
-import {
-  getAllActiveActivities,
-  getAllInactiveActivityIds,
-} from "../../../db/operations/activities/selectActivity"
+import { getActivityDelta } from "../../../db/operations/activities/selectActivity"
 import { getIntParam, getNullOrDateParam } from "../params"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
 
@@ -23,42 +20,44 @@ export async function getActivityData(req: Request, res: Response) {
       .status(400)
       .json({ error: "currentDate must be after lastUpdated" })
 
-  const activities = (
-    await getAllActiveActivities(
-      res.locals.user.id,
-      page,
-      lastUpdated,
-      currentDate,
-    )
-  ).map((activity) => {
-    return { ...activity, start_date: activity.start_date.getTime() }
-  })
+  const rows = await getActivityDelta(
+    res.locals.user.id,
+    page,
+    lastUpdated,
+    currentDate,
+  )
 
-  const removedActivities = (
-    await getAllInactiveActivityIds(
-      res.locals.user.id,
-      page,
-      lastUpdated,
-      currentDate,
-    )
-  ).map((activity) => activity.id)
+  const items = []
+  const removedItems: number[] = []
 
-  const finished =
-    activities.length < ROW_RETURN_LIMIT &&
-    removedActivities.length < ROW_RETURN_LIMIT
+  for (const row of rows) {
+    if (row.is_active) {
+      items.push({
+        id: row.id,
+        name: row.name,
+        description: row.description,
+        distance: row.distance,
+        elapsed_time: row.elapsed_time,
+        elevation: row.elevation,
+        sport: row.sport,
+        moving_time: row.moving_time,
+        start_date: row.start_date.getTime(),
+        average_speed: row.average_speed,
+        max_speed: row.max_speed,
+        summary_polyline: row.summary_polyline,
+      })
+    } else {
+      removedItems.push(row.id)
+    }
+  }
 
+  const finished = rows.length < ROW_RETURN_LIMIT
   const nextCursor =
-    finished || (activities.length === 0 && removedActivities.length === 0)
-      ? null
-      : Math.max(
-          ...activities.map((a) => a.id),
-          ...removedActivities.map((a) => a),
-          page ?? 0,
-        ) //TODO change this to work
+    finished || rows.length === 0 ? null : rows[rows.length - 1].id
 
   return res.json({
-    items: activities,
-    removed_items: removedActivities,
+    items,
+    removed_items: removedItems,
     finished,
     nextCursor,
     nextUpdate: currentDate,

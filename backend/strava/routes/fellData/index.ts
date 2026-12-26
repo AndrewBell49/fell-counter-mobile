@@ -1,8 +1,5 @@
 import { Request, Response } from "express"
-import {
-  getAllInactiveUserFellIds,
-  getAllActiveUserFells,
-} from "../../../db/operations/fells/selectFell"
+import { getUserFellDelta } from "../../../db/operations/fells/selectFell"
 import { getIntParam, getNullOrDateParam } from "../params"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
 
@@ -23,37 +20,40 @@ export async function getFellData(req: Request, res: Response) {
       .status(400)
       .json({ error: "currentDate must be after lastUpdated" })
 
-  const fells = await getAllActiveUserFells(
+  const rows = await getUserFellDelta(
     res.locals.user.id,
     page,
     lastUpdated,
     currentDate,
   )
 
-  const removedFells = (
-    await getAllInactiveUserFellIds(
-      res.locals.user.id,
-      page,
-      lastUpdated,
-      currentDate,
-    )
-  ).map((fell) => fell.id)
+  const items = []
+  const removedItems: number[] = []
 
-  const finished =
-    fells.length < ROW_RETURN_LIMIT && removedFells.length < ROW_RETURN_LIMIT
+  for (const row of rows) {
+    if (row.is_active) {
+      items.push({
+        id: row.id,
+        name: row.name,
+        elevation: row.elevation,
+        latitude: row.latitude,
+        longitude: row.longitude,
+        country: row.country,
+        trig: row.trig,
+        trig_attached: row.trig_attached,
+      })
+    } else {
+      removedItems.push(row.id)
+    }
+  }
 
+  const finished = rows.length < ROW_RETURN_LIMIT
   const nextCursor =
-    finished || (fells.length === 0 && removedFells.length === 0)
-      ? null
-      : Math.max(
-          ...fells.map((f) => f.id),
-          ...removedFells.map((f) => f),
-          page ?? 0,
-        )
+    finished || rows.length === 0 ? null : rows[rows.length - 1].id
 
   return res.json({
-    items: fells,
-    removed_items: removedFells,
+    items,
+    removed_items: removedItems,
     finished,
     nextCursor,
     nextUpdate: currentDate,

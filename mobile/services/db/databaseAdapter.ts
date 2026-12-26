@@ -31,6 +31,8 @@ import type {
 export interface DatabaseAdapter {
   // General requests
   getFellsByIds(fellIds: number[]): Promise<Fell[]>
+  getFellById(fellId: number): Promise<Fell | null>
+  getActivityById(activityId: number): Promise<Activity | null>
 
   // Updating database
   insertFells(fells: Fell[] | Fell): Promise<void>

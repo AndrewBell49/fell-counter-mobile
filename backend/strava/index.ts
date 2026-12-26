@@ -64,11 +64,11 @@ router.get("/update-activities/status", (req, res) => {
 router.get("/user", getUser)
 router.get("/sync-bounds", getSyncBounds)
 router.get("/bag-data/:page", getBagData)
-router.get("/activity-data/:page", getActivityData)
-router.get("/fell-data/:page", getFellData)
-router.get("/trig-data/:page", getTrigData)
 router.get("/fell-classification-data/:page", getFellClassificationData)
+router.get("/trig-data/:page", getTrigData)
+router.get("/activity-data/:page", getActivityData)
 router.get("/classification-data/:page", getClassificationData)
+router.get("/fell-data/:page", getFellData)
 router.get("/search-fells", getFellSearch)
 
 // Error handling middleware

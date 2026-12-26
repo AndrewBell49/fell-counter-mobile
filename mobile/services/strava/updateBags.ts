@@ -7,7 +7,7 @@ export interface BagUpdateItem {
   temp_id: number
   activity_id: number | null
   bag_sequence: number
-  bag_date: number
+  bag_date: number | null
 }
 
 export type SyncStatus = "SUCCESS" | "RETRY" | "ERROR"

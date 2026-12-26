@@ -34,8 +34,23 @@ export async function insertActivities(
     ])
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO activities (id, name, description, distance, elapsed_time, moving_time, elevation, sport, start_date, average_speed, max_speed, summary_polyline)
-     VALUES ${placeholders}`,
+      `INSERT INTO activities (
+         id, name, description, distance, elapsed_time, moving_time,
+         elevation, sport, start_date, average_speed, max_speed, summary_polyline
+       )
+       VALUES ${placeholders}
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         description = excluded.description,
+         distance = excluded.distance,
+         elapsed_time = excluded.elapsed_time,
+         moving_time = excluded.moving_time,
+         elevation = excluded.elevation,
+         sport = excluded.sport,
+         start_date = excluded.start_date,
+         average_speed = excluded.average_speed,
+         max_speed = excluded.max_speed,
+         summary_polyline = excluded.summary_polyline`,
       values,
     )
   }

@@ -16,7 +16,7 @@ export default function ExtrasScreen() {
       <OfflineModeIndicator />
       <ProfilePicture />
       <Button
-        text='Manual Bag'
+        text='Manually add bag'
         onPress={() => router.push("/manual-bag")}
         colour={COLOURS.card}
         textColour={COLOURS.text}

@@ -61,7 +61,7 @@ export async function setupDatabase(): Promise<SQLite.SQLiteDatabase> {
       id INTEGER NOT NULL PRIMARY KEY,
       fell_id INTEGER NOT NULL REFERENCES fells(id),
       activity_id INTEGER REFERENCES activities(id),
-      bag_date INTEGER NOT NULL,
+      bag_date INTEGER,
       manual INTEGER NOT NULL
     );
 

@@ -2,6 +2,7 @@ import BagCard from "@/components/fells/BagCard"
 import Classifications from "@/components/fells/Classifications"
 import TerrainMap from "@/components/fells/TerrainMap"
 import TrigpointInfo from "@/components/fells/TrigpointInfo"
+import { Button } from "@/components/utils/Button"
 import HeaderBar from "@/components/utils/HeaderBar"
 import { Loading } from "@/components/utils/Loading"
 import { Text } from "@/components/utils/Text"
@@ -12,7 +13,7 @@ import { useApi } from "@/hooks/useApi"
 import { useDatabase } from "@/hooks/useDatabase"
 import { IGetFellInfo } from "@/services/db/types"
 import { getDetailDepth } from "@/services/navigation/detailNavigation"
-import { Stack, useLocalSearchParams } from "expo-router"
+import { router, Stack, useLocalSearchParams } from "expo-router"
 import React, { useEffect, useState } from "react"
 import { ScrollView, StyleSheet, View } from "react-native"
 
@@ -97,6 +98,21 @@ export default function FellDetailsScreen() {
 
         <TrigpointInfo trigs={fellInfo.trigs} />
 
+        <View style={styles.bagButton}>
+          <Text style={styles.bagText}>
+            Bag not shown below, or didn't Strava an activity?
+          </Text>
+          <Button
+            text='Bag fell'
+            onPress={() =>
+              router.push({
+                pathname: "/manual-bag",
+                params: { fellId: id },
+              })
+            }
+          />
+        </View>
+
         <BagCard
           fellInfo={fellInfo}
           fellId={fellId}
@@ -140,5 +156,12 @@ const styles = StyleSheet.create({
     fontWeight: "400",
     color: COLOURS.textLight,
     marginBottom: 20,
+  },
+  bagText: {
+    fontSize: 16,
+    paddingBottom: 10,
+  },
+  bagButton: {
+    padding: 10,
   },
 })

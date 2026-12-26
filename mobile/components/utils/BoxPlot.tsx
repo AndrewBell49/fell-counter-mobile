@@ -20,6 +20,7 @@ const CHART_HEIGHT = 100
 const LINE_WIDTH = 3
 const LABEL_GAP = 6
 const LABEL_ROW_HEIGHT = 20
+const MAX_LABEL_RIGHT_SHIFT = 6
 
 type LabelKey = "min" | "q1" | "median" | "q3" | "max"
 
@@ -121,6 +122,9 @@ export function BoxPlot({
     LABEL_GAP,
     width,
   )
+  if (max0 > 1000) {
+    labelLefts0[4] -= MAX_LABEL_RIGHT_SHIFT
+  }
 
   const labelLefts1 = resolveLabelPositions(
     [0, xQ1_1, xMedian_1, xQ3_1, width],
@@ -128,6 +132,9 @@ export function BoxPlot({
     LABEL_GAP,
     width,
   )
+  if (max1 > 1000) {
+    labelLefts1[4] -= MAX_LABEL_RIGHT_SHIFT
+  }
 
   const labelKeys: LabelKey[] = ["min", "q1", "median", "q3", "max"]
   const labelValues = [

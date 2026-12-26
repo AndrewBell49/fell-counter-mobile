@@ -1,4 +1,4 @@
-import { and, gte, gt, lt } from "drizzle-orm"
+import { and, eq, gte, gt, lt, or } from "drizzle-orm"
 import { db } from "../.."
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
 import {
@@ -7,46 +7,36 @@ import {
   isInactiveFellClassification,
 } from "../../schema/fellClassifications"
 
-export async function getAllActiveFellClassifications(
-  page: number | undefined,
+export async function getFellClassificationDelta(
+  cursorFellId: number | undefined,
+  cursorClassificationId: number | undefined,
   startDate: Date,
   endDate: Date,
 ) {
-  return await db
-    .selectDistinct({
-      fell_id: fellClassifications.fell_id,
-      classification_id: fellClassifications.classification_id,
-    })
-    .from(fellClassifications)
-    .where(
-      and(
-        isActiveFellClassification,
-        gte(fellClassifications.updated_at, startDate),
-        lt(fellClassifications.updated_at, endDate),
-        page !== undefined ? gt(fellClassifications.fell_id, page) : undefined,
-      ),
-    )
-    .orderBy(fellClassifications.fell_id, fellClassifications.classification_id)
-    .limit(ROW_RETURN_LIMIT)
-}
+  const afterCursor =
+    cursorFellId !== undefined && cursorClassificationId !== undefined
+      ? or(
+          gt(fellClassifications.fell_id, cursorFellId),
+          and(
+            eq(fellClassifications.fell_id, cursorFellId),
+            gt(fellClassifications.classification_id, cursorClassificationId),
+          ),
+        )
+      : undefined
 
-export async function getAllInactiveFellClassifications(
-  page: number | undefined,
-  startDate: Date,
-  endDate: Date,
-) {
   return await db
-    .selectDistinct({
+    .select({
       fell_id: fellClassifications.fell_id,
       classification_id: fellClassifications.classification_id,
+      is_active: isActiveFellClassification,
     })
     .from(fellClassifications)
     .where(
       and(
-        isInactiveFellClassification,
         gte(fellClassifications.updated_at, startDate),
         lt(fellClassifications.updated_at, endDate),
-        page !== undefined ? gt(fellClassifications.fell_id, page) : undefined,
+        afterCursor,
+        or(isActiveFellClassification, isInactiveFellClassification),
       ),
     )
     .orderBy(fellClassifications.fell_id, fellClassifications.classification_id)

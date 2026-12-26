@@ -1,5 +1,6 @@
 import { ActivityFromSearch } from "@/services/strava/search"
 import { DB_TYPE, SEARCH_LIMIT } from "../constants"
+import { Activity } from "../schema"
 import { requireDb } from "../setup"
 
 export async function searchActivities(
@@ -25,4 +26,18 @@ export async function searchActivities(
   )
 
   return rows
+}
+
+export async function getActivityById(
+  db: DB_TYPE,
+  activityId: number,
+): Promise<Activity | null> {
+  requireDb(db)
+
+  const row = await db.getFirstAsync<Activity>(
+    "SELECT * FROM activities WHERE id = ?",
+    [activityId],
+  )
+
+  return row
 }

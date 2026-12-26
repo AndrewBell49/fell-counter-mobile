@@ -9,8 +9,8 @@ import { COLOURS } from "@/constants/colours"
 import { useApi } from "@/hooks/useApi"
 import { useDatabase } from "@/hooks/useDatabase"
 import { ActivityFromSearch, FellFromSearch } from "@/services/strava/search"
-import { Stack } from "expo-router"
-import React, { useState } from "react"
+import { Stack, useLocalSearchParams } from "expo-router"
+import React, { useEffect, useState } from "react"
 import {
   KeyboardAvoidingView,
   Platform,
@@ -23,15 +23,65 @@ export default function ManualBagScreen() {
   const { request } = useApi()
   const database = useDatabase()
 
+  const { fellId, activityId } = useLocalSearchParams<{
+    fellId?: string
+    activityId?: string
+  }>()
+
   const [selectedFell, setSelectedFell] = useState<FellFromSearch | null>(null)
   const [selectedActivity, setSelectedActivity] =
     useState<ActivityFromSearch | null>(null)
-  const [selectedBagDate, setSelectedBagDate] = useState(new Date().getTime())
+  const [selectedBagDate, setSelectedBagDate] = useState<number | null>(null)
   const [fromActivity, setFromActivity] = useState(false)
   const canConfirm = Boolean(
     selectedFell && ((fromActivity && selectedActivity) || !fromActivity),
   )
   const [status, setStatus] = useState<"loading" | "error" | "normal">("normal")
+
+  useEffect(() => {
+    if (!database) return
+
+    async function prepopulate() {
+      try {
+        const fellIdNum = Number(fellId)
+        const activityIdNum = Number(activityId)
+        console.log(fellIdNum)
+        console.log(activityIdNum)
+
+        if (fellIdNum) {
+          const fell = await database.getFellById(fellIdNum)
+          if (fell) {
+            setSelectedFell({
+              id: fell.id,
+              name: fell.name,
+              country: fell.country,
+              elevation: fell.elevation,
+              latitude: fell.latitude,
+              longitude: fell.longitude,
+            })
+          }
+        }
+
+        if (activityIdNum) {
+          const activity = await database.getActivityById(activityIdNum)
+          if (activity) {
+            setSelectedActivity({
+              id: activity.id,
+              name: activity.name,
+              description: activity.description || null,
+              date: activity.start_date,
+            })
+            setFromActivity(true)
+            setSelectedBagDate(activity.start_date)
+          }
+        }
+      } catch (error) {
+        console.error("Failed to prepopulate manual bag:", error)
+      }
+    }
+
+    prepopulate()
+  }, [database, fellId, activityId])
 
   function resetForm() {
     setSelectedFell(null)

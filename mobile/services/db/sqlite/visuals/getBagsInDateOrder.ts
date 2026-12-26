@@ -17,7 +17,8 @@ export async function getBagsInDateOrder(
        ON b.fell_id = f.id
      LEFT JOIN activities a
        ON b.activity_id = a.id
-     WHERE (
+     WHERE b.bag_date IS NOT NULL
+       AND (
          b.activity_id IS NULL
          OR COALESCE(a.sport, 'run') NOT IN (SELECT sport FROM exclude_sports)
        )
@@ -29,7 +30,7 @@ export async function getBagsInDateOrder(
          ) = '1'
        )
      GROUP BY strftime('%m/%g', datetime(b.bag_date / 1000, 'unixepoch'))
-     ORDER BY b.bag_date`,
+     ORDER BY MIN(b.bag_date)`,
     [DEFAULT_INCLUDE_TRIG],
   )
 

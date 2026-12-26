@@ -1,5 +1,6 @@
 import ActivityFellsList from "@/components/activities/ActivityFellsList"
 import ActivityOverview from "@/components/activities/ActivityOverview"
+import { Button } from "@/components/utils/Button"
 import HeaderBar from "@/components/utils/HeaderBar"
 import { Loading } from "@/components/utils/Loading"
 import { Text } from "@/components/utils/Text"
@@ -9,7 +10,7 @@ import { useApi } from "@/hooks/useApi"
 import { useDatabase } from "@/hooks/useDatabase"
 import { IGetActivityInfo } from "@/services/db/types"
 import { getDetailDepth } from "@/services/navigation/detailNavigation"
-import { Stack, useLocalSearchParams } from "expo-router"
+import { router, Stack, useLocalSearchParams } from "expo-router"
 import React, { useEffect, useState } from "react"
 import { ScrollView, StyleSheet, View } from "react-native"
 
@@ -77,6 +78,19 @@ export default function ActivityDetailsScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <ActivityOverview activityInfo={activityInfo} />
 
+        <View style={styles.bagButton}>
+          <Text style={styles.bagText}>Bag not picked up below?</Text>
+          <Button
+            text='Bag fell'
+            onPress={() =>
+              router.push({
+                pathname: "/manual-bag",
+                params: { activityId: id },
+              })
+            }
+          />
+        </View>
+
         <ActivityFellsList
           baggedFells={activityInfo.baggedFells}
           onRemoveBag={handleRemoveBag}
@@ -95,5 +109,12 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 20,
+  },
+  bagText: {
+    fontSize: 18,
+    paddingBottom: 10,
+  },
+  bagButton: {
+    padding: 10,
   },
 })

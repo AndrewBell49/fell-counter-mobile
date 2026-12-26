@@ -1,14 +1,30 @@
 import { Request, Response } from "express"
-import { getIntParam, getNullOrDateParam } from "../params"
+import { getNullOrDateParam } from "../params"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
-import {
-  getAllActiveFellClassifications,
-  getAllInactiveFellClassifications,
-} from "../../../db/operations/fellClassifications/selectFellClassification"
+import { getFellClassificationDelta } from "../../../db/operations/fellClassifications/selectFellClassification"
+
+function parseCompositeCursor(
+  raw: string | undefined,
+): { fellId: number; classificationId: number } | null | undefined {
+  if (!raw || raw === "0") return undefined
+  const parts = raw.split(":")
+  if (parts.length !== 2) return null
+  const fellId = Number(parts[0])
+  const classificationId = Number(parts[1])
+  if (!Number.isInteger(fellId) || !Number.isInteger(classificationId)) {
+    return null
+  }
+  return { fellId, classificationId }
+}
 
 export async function getFellClassificationData(req: Request, res: Response) {
-  const page = getIntParam(req, res, "page")
-  if (page === null) return
+  if (Array.isArray(req.params.page)) {
+    return res.status(400).json({ error: "Invalid cursor format" })
+  }
+
+  const cursor = parseCompositeCursor(req.params.page)
+  if (cursor === null)
+    return res.status(400).json({ error: "Invalid cursor format" })
 
   let lastUpdated = getNullOrDateParam(req, res, "lastUpdated")
   if (lastUpdated === null && req.query.lastUpdated) return
@@ -23,37 +39,36 @@ export async function getFellClassificationData(req: Request, res: Response) {
       .status(400)
       .json({ error: "currentDate must be after lastUpdated" })
 
-  const fellClassifications = await getAllActiveFellClassifications(
-    page,
+  const rows = await getFellClassificationDelta(
+    cursor?.fellId,
+    cursor?.classificationId,
     lastUpdated,
     currentDate,
   )
 
-  const removedFellClassifications =
-    await getAllInactiveFellClassifications(
-      page,
-      lastUpdated,
-      currentDate,
-    )
+  const items = []
+  const removedItems = []
 
-  const finished =
-    fellClassifications.length < ROW_RETURN_LIMIT &&
-    removedFellClassifications.length < ROW_RETURN_LIMIT
+  for (const row of rows) {
+    const entry = {
+      fell_id: row.fell_id,
+      classification_id: row.classification_id,
+    }
+    if (row.is_active) {
+      items.push(entry)
+    } else {
+      removedItems.push(entry)
+    }
+  }
 
+  const finished = rows.length < ROW_RETURN_LIMIT
+  const last = rows[rows.length - 1]
   const nextCursor =
-    finished ||
-    (fellClassifications.length === 0 &&
-      removedFellClassifications.length === 0)
-      ? null
-      : Math.max(
-          ...fellClassifications.map((fc) => fc.fell_id),
-          ...removedFellClassifications.map((fc) => fc.fell_id),
-          page ?? 0,
-        )
+    finished || !last ? null : `${last.fell_id}:${last.classification_id}`
 
   return res.json({
-    items: fellClassifications,
-    removed_items: removedFellClassifications,
+    items,
+    removed_items: removedItems,
     finished,
     nextCursor,
     nextUpdate: currentDate,

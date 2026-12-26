@@ -49,7 +49,7 @@ export async function getMinMaxActivityDate(
   }
 }
 
-export async function getAllActiveActivities(
+export async function getActivityDelta(
   userId: number,
   page: number | undefined,
   startDate: Date,
@@ -69,45 +69,20 @@ export async function getAllActiveActivities(
       average_speed: activities.average_speed,
       max_speed: activities.max_speed,
       summary_polyline: activities.summary_polyline,
+      is_active: isActiveActivity,
     })
     .from(activities)
     .where(
       and(
-        isActiveActivity,
         eq(activities.user_id, userId),
         gte(activities.updated_at, startDate),
         lt(activities.updated_at, endDate),
         page !== undefined ? gt(activities.id, page) : undefined,
+        or(isActiveActivity, isInactiveActivity),
       ),
     )
     .orderBy(activities.id)
     .limit(ROW_RETURN_LIMIT)
-}
-
-export async function getAllInactiveActivityIds(
-  userId: number,
-  page: number | undefined,
-  startDate: Date,
-  endDate: Date,
-) {
-  const result = await db
-    .select({
-      id: activities.id,
-    })
-    .from(activities)
-    .where(
-      and(
-        isInactiveActivity,
-        eq(activities.user_id, userId),
-        gte(activities.updated_at, startDate),
-        lt(activities.updated_at, endDate),
-        page !== undefined ? gt(activities.id, page) : undefined,
-      ),
-    )
-    .orderBy(activities.id)
-    .limit(ROW_RETURN_LIMIT)
-
-  return result
 }
 
 export async function getAllUncheckedActivities(

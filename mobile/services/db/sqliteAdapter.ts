@@ -4,7 +4,10 @@ import { ActivityFromSearch, FellFromSearch } from "../strava/search"
 import { DatabaseAdapter } from "./databaseAdapter"
 import { insertActivities } from "./sqlite/activity/insertActivity"
 import { removeActivities } from "./sqlite/activity/removeActivity"
-import { searchActivities } from "./sqlite/activity/selectActivity"
+import {
+  getActivityById,
+  searchActivities,
+} from "./sqlite/activity/selectActivity"
 import { insertBags, updateBagId } from "./sqlite/bag/insertBag"
 import { removeBags } from "./sqlite/bag/removeBag"
 import { getMaxMinBagDate } from "./sqlite/bag/selectBag"
@@ -22,7 +25,11 @@ import { removeFellClassifications } from "./sqlite/fellClassification/removeFel
 import { insertFells } from "./sqlite/fells/insertFell"
 import { removeFells } from "./sqlite/fells/removeFell"
 import { removeOrphanedFells } from "./sqlite/fells/removeOrphanedFells"
-import { getFellsByIds, searchFells } from "./sqlite/fells/selectFell"
+import {
+  getFellById,
+  getFellsByIds,
+  searchFells,
+} from "./sqlite/fells/selectFell"
 import {
   insertPendingSync,
   type NewPendingSync,
@@ -82,6 +89,12 @@ export class SQLiteAdapter implements DatabaseAdapter {
   // General requests
   getFellsByIds(fellIds: number[]): Promise<Fell[]> {
     return getFellsByIds(this.db, fellIds)
+  }
+  getFellById(fellId: number): Promise<Fell | null> {
+    return getFellById(this.db, fellId)
+  }
+  getActivityById(activityId: number): Promise<Activity | null> {
+    return getActivityById(this.db, activityId)
   }
 
   // Updating database

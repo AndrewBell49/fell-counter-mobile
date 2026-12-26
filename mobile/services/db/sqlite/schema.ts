@@ -77,7 +77,7 @@ export interface Bag {
   id: number
   fell_id: number
   activity_id: number | null
-  bag_date: number
+  bag_date: number | null
   manual: boolean
 }
 

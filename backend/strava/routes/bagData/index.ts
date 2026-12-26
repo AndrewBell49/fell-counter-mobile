@@ -1,8 +1,5 @@
 import { Request, Response } from "express"
-import {
-  getAllActiveBags,
-  getAllInactiveBagIds,
-} from "../../../db/operations/bags/selectBag"
+import { getBagDelta } from "../../../db/operations/bags/selectBag"
 import { getIntParam, getNullOrDateParam } from "../params"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
 
@@ -23,36 +20,37 @@ export async function getBagData(req: Request, res: Response) {
       .status(400)
       .json({ error: "currentDate must be after lastUpdated" })
 
-  const bags = (
-    await getAllActiveBags(res.locals.user.id, page, lastUpdated, currentDate)
-  ).map((bag) => {
-    return { ...bag, bag_date: bag.bag_date.getTime() }
-  })
+  const rows = await getBagDelta(
+    res.locals.user.id,
+    page,
+    lastUpdated,
+    currentDate,
+  )
 
-  const removedBags = (
-    await getAllInactiveBagIds(
-      res.locals.user.id,
-      page,
-      lastUpdated,
-      currentDate,
-    )
-  ).map((bag) => bag.id)
+  const items = []
+  const removedItems: number[] = []
 
-  const finished =
-    bags.length < ROW_RETURN_LIMIT && removedBags.length < ROW_RETURN_LIMIT
+  for (const row of rows) {
+    if (row.is_active) {
+      items.push({
+        id: row.id,
+        activity_id: row.activity_id,
+        bag_date: row.bag_date?.getTime() ?? null,
+        fell_id: row.fell_id,
+        manual: row.manual,
+      })
+    } else {
+      removedItems.push(row.id)
+    }
+  }
 
+  const finished = rows.length < ROW_RETURN_LIMIT
   const nextCursor =
-    finished || (bags.length === 0 && removedBags.length === 0)
-      ? null
-      : Math.max(
-          ...bags.map((b) => b.id),
-          ...removedBags.map((b) => b),
-          page ?? 0,
-        )
+    finished || rows.length === 0 ? null : rows[rows.length - 1].id
 
   return res.json({
-    items: bags,
-    removed_items: removedBags,
+    items,
+    removed_items: removedItems,
     finished,
     nextCursor,
     nextUpdate: currentDate,

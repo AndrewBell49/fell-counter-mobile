@@ -3,7 +3,7 @@ import { DB_TYPE, SQLITE_MAX_VARIABLES } from "../constants"
 import { Bag } from "../schema"
 import { requireDb } from "../setup"
 
-const COLUMNS_PER_ROW = 4 // id, fell_id, activity_id, bag_date
+const COLUMNS_PER_ROW = 5 // id, fell_id, activity_id, bag_date, manual
 const MAX_ROWS_PER_CHUNK = Math.floor(SQLITE_MAX_VARIABLES / COLUMNS_PER_ROW)
 
 export async function insertBags(db: DB_TYPE, bags: Bag[] | Bag) {
@@ -22,8 +22,13 @@ export async function insertBags(db: DB_TYPE, bags: Bag[] | Bag) {
     ])
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO bags (id, fell_id, activity_id, bag_date, manual)
-       VALUES ${placeholders}`,
+      `INSERT INTO bags (id, fell_id, activity_id, bag_date, manual)
+       VALUES ${placeholders}
+       ON CONFLICT(id) DO UPDATE SET
+         fell_id = excluded.fell_id,
+         activity_id = excluded.activity_id,
+         bag_date = excluded.bag_date,
+         manual = excluded.manual`,
       values,
     )
   }
@@ -54,6 +59,6 @@ export async function updateBagId(
     `UPDATE bags
      SET id = ?
      WHERE id = ?`,
-    [currentId, newId],
+    [newId, currentId],
   )
 }
