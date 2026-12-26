@@ -5,17 +5,13 @@ import {
   ReadyDatabaseProvider,
 } from "@/context/DatabaseContext"
 import { useAuth } from "@clerk/expo"
-import { useDrizzleStudio } from "expo-drizzle-studio-plugin"
 import { Redirect, Stack } from "expo-router"
 import React, { useContext } from "react"
 import { Button, StyleSheet, Text, View } from "react-native"
 
 export default function AppLayout() {
   const { isSignedIn } = useAuth()
-  const { isReady, error, retryDatabase, database } =
-    useContext(DatabaseContext)
-
-  useDrizzleStudio(database?.database)
+  const { isReady, error, retryDatabase } = useContext(DatabaseContext)
 
   if (!isSignedIn) {
     return <Redirect href='/sign-in' />

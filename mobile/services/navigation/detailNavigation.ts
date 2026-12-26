@@ -1,6 +1,6 @@
 import { Href, router } from "expo-router"
 
-const MAX_DETAIL_DEPTH = 2
+const MAX_DETAIL_DEPTH = 3
 
 type DetailRoute = "/activities/[id]" | "/fells/[id]"
 

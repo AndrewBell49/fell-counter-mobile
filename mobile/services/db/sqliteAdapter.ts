@@ -11,6 +11,12 @@ import { getMaxMinBagDate } from "./sqlite/bag/selectBag"
 import { selectBagById } from "./sqlite/bag/selectBagById"
 import { insertClassifications } from "./sqlite/classification/insertClassification"
 import { removeClassifications } from "./sqlite/classification/removeClassification"
+import { deleteExcludeSport } from "./sqlite/excludeSports/deleteExcludeSport"
+import { insertExcludeSport } from "./sqlite/excludeSports/insertExcludeSport"
+import {
+  getAllSportsAndExclude,
+  selectExcludeSports,
+} from "./sqlite/excludeSports/selectExcludeSport"
 import { insertFellClassifications } from "./sqlite/fellClassification/insertFellClassification"
 import { removeFellClassifications } from "./sqlite/fellClassification/removeFellClassification"
 import { insertFells } from "./sqlite/fells/insertFell"
@@ -32,6 +38,8 @@ import type {
   FellClassification,
   PendingSync,
 } from "./sqlite/schema"
+import { insertSettings } from "./sqlite/settings/insertSettings"
+import { selectSettings } from "./sqlite/settings/selectSettings"
 import { addBag } from "./sqlite/sync/addBag"
 import { removeBag } from "./sqlite/sync/removeBag"
 import { applyDelta } from "./sqlite/sync/syncDelta"
@@ -55,6 +63,7 @@ import type {
   IGetActivitiesParams,
   IGetActivityDistanceInDateOrder,
   IGetActivityInfo,
+  IGetAllSportsAndExclude,
   IGetBagCount,
   IGetBagHeightBoxPlot,
   IGetBagsInDateOrder,
@@ -68,11 +77,7 @@ import type {
 } from "./types"
 
 export class SQLiteAdapter implements DatabaseAdapter {
-  database: SQLiteDatabase
-
-  constructor(private db: SQLiteDatabase) {
-    this.database = db
-  }
+  constructor(private db: SQLiteDatabase) {}
 
   // General requests
   getFellsByIds(fellIds: number[]): Promise<Fell[]> {
@@ -218,5 +223,27 @@ export class SQLiteAdapter implements DatabaseAdapter {
   }
   searchFells(search: string): Promise<FellFromSearch[]> {
     return searchFells(this.db, search)
+  }
+
+  // Exclude sports
+  getAllSportsAndExclude(): Promise<IGetAllSportsAndExclude[]> {
+    return getAllSportsAndExclude(this.db)
+  }
+  insertExcludeSport(sport: string): Promise<void> {
+    return insertExcludeSport(this.db, sport)
+  }
+  deleteExcludeSport(sport: string): Promise<void> {
+    return deleteExcludeSport(this.db, sport)
+  }
+  selectExcludeSports(): Promise<string[]> {
+    return selectExcludeSports(this.db)
+  }
+
+  // Settings
+  getSetting(key: string): Promise<string | null> {
+    return selectSettings(this.db, key)
+  }
+  setSettings(key: string, value: string): Promise<void> {
+    return insertSettings(this.db, key, value)
   }
 }

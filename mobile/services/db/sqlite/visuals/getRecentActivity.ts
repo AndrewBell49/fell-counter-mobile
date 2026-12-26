@@ -1,5 +1,5 @@
 import { IActivityListItem } from "../../types"
-import { DB_TYPE } from "../constants"
+import { DB_TYPE, DEFAULT_INCLUDE_TRIG } from "../constants"
 import { requireDb } from "../setup"
 
 export async function getRecentActivity(
@@ -8,7 +8,7 @@ export async function getRecentActivity(
   requireDb(db)
 
   const query = `
-    SELECT 
+    SELECT
       a.id,
       a.name AS title,
       COALESCE(a.distance, 0) AS distance,
@@ -20,16 +20,22 @@ export async function getRecentActivity(
       COUNT(b.id) AS fellsCount,
       a.summary_polyline AS summaryPolyline
     FROM activities a
-    LEFT JOIN bags b ON a.id = b.activity_id
+    INNER JOIN bags b
+      ON a.id = b.activity_id
+    LEFT JOIN fells f
+      ON b.fell_id = f.id
+    WHERE COALESCE(a.sport, 'run') NOT IN (SELECT sport FROM exclude_sports)
+      AND (
+        f.trig = 0
+        OR COALESCE(
+          (SELECT value FROM settings WHERE key = 'include_trigs'),
+          ?
+        ) = '1'
+      )
     GROUP BY a.id
-    HAVING COUNT(b.id) > 0
     ORDER BY a.start_date DESC
     LIMIT 1
   `
-  const results = await db.getAllAsync<IActivityListItem>(query)
 
-  if (results.length === 0) {
-    return null
-  }
-  return results[0]
+  return db.getFirstAsync<IActivityListItem>(query, [DEFAULT_INCLUDE_TRIG])
 }

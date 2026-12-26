@@ -27,13 +27,25 @@ export async function getFellInfo(
       activity_name: string | null
       activity_id: number | null
       sport: string | null
+      excluded: number
     }>(
-      `SELECT b.id, MAX(b.bag_date) AS bag_date, a.name AS activity_name, a.id AS activity_id, a.sport
+      `SELECT
+         b.id,
+         MAX(b.bag_date) AS bag_date,
+         a.name AS activity_name,
+         a.id AS activity_id,
+         a.sport,
+         CASE
+           WHEN b.activity_id IS NOT NULL
+            AND COALESCE(a.sport, 'run') IN (SELECT sport FROM exclude_sports)
+           THEN 1
+           ELSE 0
+         END AS excluded
        FROM bags b
        LEFT JOIN activities a ON b.activity_id = a.id
        WHERE b.fell_id = ?
        GROUP BY a.id, CASE WHEN a.id IS NULL THEN b.id END
-       ORDER BY bag_date DESC`,
+       ORDER BY excluded, bag_date DESC`,
       [fellId],
     ),
 
@@ -72,6 +84,7 @@ export async function getFellInfo(
       activityName: row.activity_name,
       activityId: row.activity_id,
       sport: row.sport,
+      excluded: row.excluded === 1,
     })),
     classifications: classificationRows.map((row) => ({
       name: row.name,

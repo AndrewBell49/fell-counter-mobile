@@ -71,6 +71,15 @@ export async function setupDatabase(): Promise<SQLite.SQLiteDatabase> {
       payload TEXT NOT NULL,
       created_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS exclude_sports (
+      sport TEXT NOT NULL PRIMARY KEY
+    );
+
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT NOT NULL PRIMARY KEY,
+      value TEXT
+    );
     `)
 
   return db

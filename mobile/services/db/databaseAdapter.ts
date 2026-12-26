@@ -1,5 +1,4 @@
 import { RequestFn } from "@/hooks/useApi"
-import { SQLiteDatabase } from "expo-sqlite"
 import { ActivityFromSearch, FellFromSearch } from "../strava/search"
 import { NewPendingSync } from "./sqlite/pendingSync/insertPendingSync"
 import type {
@@ -16,6 +15,7 @@ import type {
   IGetActivitiesParams,
   IGetActivityDistanceInDateOrder,
   IGetActivityInfo,
+  IGetAllSportsAndExclude,
   IGetBagCount,
   IGetBagHeightBoxPlot,
   IGetBagsInDateOrder,
@@ -29,7 +29,6 @@ import type {
 } from "./types"
 
 export interface DatabaseAdapter {
-  database: SQLiteDatabase
   // General requests
   getFellsByIds(fellIds: number[]): Promise<Fell[]>
 
@@ -100,4 +99,14 @@ export interface DatabaseAdapter {
   // Searching
   searchActivities(search: string): Promise<ActivityFromSearch[]>
   searchFells(search: string): Promise<FellFromSearch[]>
+
+  // Exclude sports
+  getAllSportsAndExclude(): Promise<IGetAllSportsAndExclude[]>
+  insertExcludeSport(sport: string): Promise<void>
+  deleteExcludeSport(sport: string): Promise<void>
+  selectExcludeSports(): Promise<string[]>
+
+  // Settings
+  setSettings(key: string, value: string): Promise<void>
+  getSetting(key: string): Promise<string | null>
 }

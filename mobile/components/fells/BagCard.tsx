@@ -72,6 +72,7 @@ export default function BagCard({
             style={({ pressed }) => [
               styles.bagCard,
               pressed && styles.cardPressed,
+              bag.excluded && { backgroundColor: COLOURS.cardSecondary },
             ]}
             onLongPress={() => confirmRemoveBag(bag.id)}
             onPress={() => {

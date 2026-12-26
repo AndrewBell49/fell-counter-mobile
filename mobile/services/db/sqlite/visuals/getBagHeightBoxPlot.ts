@@ -1,5 +1,5 @@
 import { IGetBagHeightBoxPlot } from "../../types"
-import { DB_TYPE } from "../constants"
+import { DB_TYPE, DEFAULT_INCLUDE_TRIG } from "../constants"
 import { requireDb } from "../setup"
 
 export async function getBagHeightBoxPlot(
@@ -8,9 +8,25 @@ export async function getBagHeightBoxPlot(
   requireDb(db)
 
   const rows = await db.getAllAsync<{ elevation: number }>(
-    `SELECT fells.elevation FROM fells
-     WHERE fells.id IN (SELECT DISTINCT fell_id FROM bags)
+    `SELECT fells.elevation
+     FROM fells
+     WHERE fells.id IN (
+       SELECT DISTINCT b.fell_id
+       FROM bags b
+       LEFT JOIN activities a
+         ON b.activity_id = a.id
+       WHERE b.activity_id IS NULL
+          OR COALESCE(a.sport, 'run') NOT IN (SELECT sport FROM exclude_sports)
+     )
+       AND (
+         fells.trig = 0
+         OR COALESCE(
+           (SELECT value FROM settings WHERE key = 'include_trigs'),
+           ?
+         ) = '1'
+       )
      ORDER BY fells.elevation ASC`,
+    [DEFAULT_INCLUDE_TRIG],
   )
 
   const elevations = rows.map((r) => r.elevation)

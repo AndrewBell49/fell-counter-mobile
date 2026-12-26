@@ -72,6 +72,7 @@ export interface IBagInfo {
   activityName: string | null
   activityId: number | null
   sport: string | null
+  excluded: boolean
 }
 
 export interface IClassificationInfo {
@@ -161,4 +162,9 @@ export interface IGetActivitiesParams {
   maxTime?: number
   minFells?: number
   maxFells?: number
+}
+
+export interface IGetAllSportsAndExclude {
+  sport: string
+  include: boolean
 }
