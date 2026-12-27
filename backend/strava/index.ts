@@ -19,19 +19,50 @@ import { handleStravaWebhook } from "./routes/webhook/handleWebhook"
 import { checkIsDormantUser } from "../db/schema/users"
 import { getFellSearch } from "./routes/fellSearch"
 import { handleRecheckActivity } from "./routes/recheckActivity"
+import {
+  apiLimiter,
+  dataLoadingLimiter,
+  heavyJobLimiter,
+  updateActivityJobLimiter,
+  webhookLimiter,
+} from "../lib/ratelimit/rateLimiters"
 
 const router = Router()
 
-router.get("/webhook", verifyStravaWebhook)
-router.post("/webhook", handleStravaWebhook)
+router.get("/webhook", webhookLimiter, verifyStravaWebhook)
+router.post("/webhook", webhookLimiter, handleStravaWebhook)
 
 router.use(authMiddleware)
 
+// All routes below
 router.get("/test", (_, res) => {
   return res.status(200).json({ success: true })
 })
-// All routes below
-router.post("/update-activities", (_, res) => {
+router.get("/update-activities/status", (_, res) => {
+  const job = activeJobs.get(res.locals.user.clerk_id)
+  res.json({ status: job?.status ?? "idle" })
+})
+
+// Downloading paginated data require higher limits
+router.get("/bag-data/:page", dataLoadingLimiter, getBagData)
+router.get(
+  "/fell-classification-data/:page",
+  dataLoadingLimiter,
+  getFellClassificationData,
+)
+router.get("/trig-data/:page", dataLoadingLimiter, getTrigData)
+router.get("/activity-data/:page", dataLoadingLimiter, getActivityData)
+router.get(
+  "/classification-data/:page",
+  dataLoadingLimiter,
+  getClassificationData,
+)
+router.get("/fell-data/:page", dataLoadingLimiter, getFellData)
+
+// Apply general limit to everything below
+router.use(apiLimiter)
+
+router.post("/update-activities", updateActivityJobLimiter, (_, res) => {
   if (activeJobs.get(res.locals.user.clerk_id)?.status === "running") {
     return res
       .status(409)
@@ -59,21 +90,15 @@ router.post("/update-activities", (_, res) => {
     updateActivitiesQuick(res.locals.user)
   }
 })
-router.post("/update-bags", handleUpdateBags)
-router.get("/update-activities/status", (_, res) => {
-  const job = activeJobs.get(res.locals.user.clerk_id)
-  res.json({ status: job?.status ?? "idle" })
-})
+router.post("/update-bags", heavyJobLimiter, handleUpdateBags)
 router.get("/user", getUser)
 router.get("/sync-bounds", getSyncBounds)
-router.get("/bag-data/:page", getBagData)
-router.get("/fell-classification-data/:page", getFellClassificationData)
-router.get("/trig-data/:page", getTrigData)
-router.get("/activity-data/:page", getActivityData)
-router.get("/classification-data/:page", getClassificationData)
-router.get("/fell-data/:page", getFellData)
 router.get("/search-fells", getFellSearch)
-router.post("/recheck-activity/:activityId", handleRecheckActivity)
+router.post(
+  "/recheck-activity/:activityId",
+  heavyJobLimiter,
+  handleRecheckActivity,
+)
 
 // Error handling middleware
 const errorHandler: ErrorRequestHandler = (err, req, res, next) => {

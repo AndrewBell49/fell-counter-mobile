@@ -113,7 +113,8 @@ export function useUpdateActivities() {
       setIsDormant(dormant)
 
       pollStatus()
-    } catch {
+    } catch (error) {
+      console.log("Api error updating activities", error)
       handleOfflineFallback()
     }
   }, [status, database, request, handleOfflineFallback])

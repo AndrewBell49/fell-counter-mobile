@@ -1,1 +1,1 @@
-export const ROW_RETURN_LIMIT = 50
+export const ROW_RETURN_LIMIT = 250

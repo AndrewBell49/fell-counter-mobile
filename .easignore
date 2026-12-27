@@ -1,0 +1,11 @@
+backend/
+.kilo/
+node_modules/
+mobile/android/
+mobile/ios/
+mobile/.expo/
+mobile/.vscode/
+*.log
+*.apk
+*.aab
+*.ipa

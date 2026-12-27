@@ -22,7 +22,7 @@ export function useApi() {
     retries?: number
   }): Promise<T> {
     let lastError: ApiError
-
+    console.log(`Api started for ${url}`)
     for (let i = 1; i <= retries; i++) {
       try {
         const token = await getToken()
