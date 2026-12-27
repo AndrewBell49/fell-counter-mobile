@@ -63,10 +63,11 @@ export function getPositiveIntListFromBody(
 }
 
 export interface BagItem {
+  temp_id: number
   fell_id: number
-  activity_id: number
+  activity_id: number | null
   bag_sequence: number
-  bag_date: Date
+  bag_date: number
 }
 
 export function getBagListFromBody(
@@ -93,26 +94,30 @@ export function getBagListFromBody(
       return null
     }
 
-    const { fell_id, activity_id, bag_sequence, bag_date } = item
+    const { temp_id, fell_id, activity_id, bag_sequence, bag_date } = item
 
+    const isTempIdValid =
+      typeof temp_id === "number" && Number.isInteger(temp_id)
     const isFellIdValid =
       typeof fell_id === "number" && Number.isInteger(fell_id) && fell_id > 0
     const isActivityIdValid =
-      typeof activity_id === "number" &&
-      Number.isInteger(activity_id) &&
-      activity_id > 0
+      activity_id === null ||
+      (typeof activity_id === "number" &&
+        Number.isInteger(activity_id) &&
+        activity_id > 0)
+
     const isSequenceValid =
       typeof bag_sequence === "number" &&
       Number.isInteger(bag_sequence) &&
-      bag_sequence > 0
+      (bag_sequence > 0 || bag_sequence === -1)
 
-    const parsedDate = new Date(bag_date)
     const isDateValid =
-      bag_date !== null &&
-      bag_date !== undefined &&
-      !isNaN(parsedDate.getTime())
+      typeof bag_date === "number" &&
+      Number.isFinite(bag_date) &&
+      !Number.isNaN(new Date(bag_date).getTime())
 
     if (
+      !isTempIdValid ||
       !isFellIdValid ||
       !isActivityIdValid ||
       !isSequenceValid ||
@@ -123,10 +128,11 @@ export function getBagListFromBody(
     }
 
     parsedItems.push({
+      temp_id,
       fell_id,
       activity_id,
       bag_sequence,
-      bag_date: parsedDate,
+      bag_date,
     })
   }
 

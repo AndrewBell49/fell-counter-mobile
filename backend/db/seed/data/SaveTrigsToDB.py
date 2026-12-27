@@ -82,6 +82,8 @@ def fill_missing_elevations(
         save_progress(trigs, checkpoint_path)
         raise
 
+    save_progress(trigs, checkpoint_path)
+
 def main():
     checkpoint_path = "trigs_progress.json"
 
@@ -99,10 +101,10 @@ def main():
 
                 if latitude != 0.0 and longitude != 0.0:
                     try:
-                        elevation = round(float(row["wgs_height"]), 1)
+                        elevation = round(float(row["osgb_height"]), 1)
                     except Exception:
                         try:
-                            elevation = round(float(row["osgb_height"]), 1)
+                            elevation = round(float(row["wgs_height"]), 1)
                         except Exception:
                             elevation = None
 
@@ -135,7 +137,7 @@ def main():
                 continue
 
             # Fell close by a trig point - note this, and add a trig, but don't add the trig as a fell
-            close_to, fell = db.IsAnotherFellCloseTo(trig["latitude"], trig["longitude"])
+            close_to, fell = db.IsAnotherFellCloseTo(trig["latitude"], trig["longitude"], 200)
             if close_to:
                 db.UpdateTrigAttachedToFell(fell[0], 1)
                 db.AddTrigToDB(fell[0], trig["trigpointing_id"], trig["waypoint"], trig["category_code"], trig["condition"], trig["county"], trig["town"], trig["approximate_elevation"])

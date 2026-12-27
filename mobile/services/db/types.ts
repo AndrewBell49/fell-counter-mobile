@@ -1,3 +1,5 @@
+import { Category, Condition } from "./sqlite/schema"
+
 export interface IGetBagCount {
   count: number
   distinctCount: number
@@ -44,6 +46,13 @@ export interface IGetPopularFells {
   count: number
 }
 
+export interface IGetHighFells {
+  id: number
+  name: string
+  elevation: number
+  count: number
+}
+
 export interface IGetSportCount {
   sport: string
   count: number
@@ -58,10 +67,12 @@ export interface IGetActivityDistanceInDateOrder extends Record<
 }
 
 export interface IBagInfo {
+  id: number
   date: string | number
-  activityName: string
-  activityId: number
-  sport: string
+  activityName: string | null
+  activityId: number | null
+  sport: string | null
+  excluded: boolean
 }
 
 export interface IClassificationInfo {
@@ -69,13 +80,22 @@ export interface IClassificationInfo {
   description: string
 }
 
+export interface ITrigInfo {
+  waypoint: string
+  category: Category
+  condition: Condition
+  approximateElevation: boolean
+}
+
 export interface IGetFellInfo {
   name: string
   elevation: number
   latitude: number
   longitude: number
+  trig: boolean
   bags: IBagInfo[]
   classifications: IClassificationInfo[]
+  trigs: ITrigInfo[]
 }
 
 export interface IActivityBaggedFell {
@@ -85,7 +105,9 @@ export interface IActivityBaggedFell {
   elevation: number
   latitude: number
   longitude: number
+  trig: boolean
   bagOccurrence: number
+  manual: boolean
 }
 
 export interface IGetActivityInfo {
@@ -140,4 +162,9 @@ export interface IGetActivitiesParams {
   maxTime?: number
   minFells?: number
   maxFells?: number
+}
+
+export interface IGetAllSportsAndExclude {
+  sport: string
+  include: boolean
 }

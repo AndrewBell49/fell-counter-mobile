@@ -82,11 +82,19 @@ export default function ActivityOverview({
           <MiniRouteMap
             activityId={activityInfo.id}
             summaryPolyline={activityInfo.summaryPolyline}
-            peaks={activityInfo.baggedFells.map((fell) => ({
-              id: fell.fellId,
-              latitude: fell.latitude,
-              longitude: fell.longitude,
-            }))}
+            // dedupe
+            peaks={Array.from(
+              new Map(
+                activityInfo.baggedFells.map((fell) => [
+                  fell.fellId,
+                  {
+                    id: fell.fellId,
+                    latitude: fell.latitude,
+                    longitude: fell.longitude,
+                  },
+                ]),
+              ).values(),
+            )}
             height={300}
           />
         </View>

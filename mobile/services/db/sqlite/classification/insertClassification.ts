@@ -21,8 +21,11 @@ export async function insertClassifications(
     const values = chunk.flatMap((c) => [c.id, c.name, c.description])
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO classifications (id, name, description)
-       VALUES ${placeholders}`,
+      `INSERT INTO classifications (id, name, description)
+       VALUES ${placeholders}
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         description = excluded.description`,
       values,
     )
   }

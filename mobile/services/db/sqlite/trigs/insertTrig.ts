@@ -3,7 +3,7 @@ import { DB_TYPE, SQLITE_MAX_VARIABLES } from "../constants"
 import { Trig } from "../schema"
 import { requireDb } from "../setup"
 
-const COLUMNS_PER_ROW = 8 // id, id, waypoint, code, condition, county, town, approximate_elevation
+const COLUMNS_PER_ROW = 8 // fell_id, trigpointing_id, waypoint, category_code, condition, county, town, approximate_elevation
 const MAX_ROWS_PER_CHUNK = Math.floor(SQLITE_MAX_VARIABLES / COLUMNS_PER_ROW)
 
 export async function insertTrigs(db: DB_TYPE, trigs: Trig[] | Trig) {
@@ -25,8 +25,25 @@ export async function insertTrigs(db: DB_TYPE, trigs: Trig[] | Trig) {
     ])
 
     await db.runAsync(
-      `INSERT OR REPLACE INTO trigs (fell_id, trigpointing_id, waypoint, category_code, condition, county, town, approximate_elevation)
-      VALUES ${placeholders}`,
+      `INSERT INTO trigs (
+        fell_id,
+        trigpointing_id,
+        waypoint,
+        category_code,
+        condition,
+        county,
+        town,
+        approximate_elevation
+      )
+      VALUES ${placeholders}
+      ON CONFLICT(trigpointing_id) DO UPDATE SET
+        fell_id = excluded.fell_id,
+        waypoint = excluded.waypoint,
+        category_code = excluded.category_code,
+        condition = excluded.condition,
+        county = excluded.county,
+        town = excluded.town,
+        approximate_elevation = excluded.approximate_elevation`,
       values,
     )
   }

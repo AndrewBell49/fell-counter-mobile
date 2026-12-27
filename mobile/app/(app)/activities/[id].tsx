@@ -1,5 +1,7 @@
 import ActivityFellsList from "@/components/activities/ActivityFellsList"
 import ActivityOverview from "@/components/activities/ActivityOverview"
+import ManualBagButton from "@/components/activities/ManualBagButton"
+import RecheckActivityButton from "@/components/activities/RecheckActivityButton"
 import HeaderBar from "@/components/utils/HeaderBar"
 import { Loading } from "@/components/utils/Loading"
 import { Text } from "@/components/utils/Text"
@@ -26,6 +28,7 @@ export default function ActivityDetailsScreen() {
   const [activityInfo, setActivityInfo] = useState<
     IGetActivityInfo | undefined | null
   >(null)
+  const [recheck, setRecheck] = useState(0)
 
   useEffect(() => {
     if (!database || isNaN(activityId)) return
@@ -33,7 +36,7 @@ export default function ActivityDetailsScreen() {
     database.getActivityInfo(activityId).then((info) => {
       setActivityInfo(info)
     })
-  }, [database, activityId])
+  }, [database, activityId, recheck])
 
   const handleRemoveBag = async (bagId: number) => {
     if (!database || !activityInfo) return
@@ -77,11 +80,20 @@ export default function ActivityDetailsScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <ActivityOverview activityInfo={activityInfo} />
 
+        <ManualBagButton text={"Bag not picked up below?"} activityId={id} />
+
         <ActivityFellsList
           baggedFells={activityInfo.baggedFells}
           onRemoveBag={handleRemoveBag}
           activityId={activityInfo.id}
           detailDepth={currentDetailDepth}
+        />
+
+        <RecheckActivityButton
+          activityId={id}
+          onRecheck={() => {
+            setRecheck((value) => value + 1)
+          }}
         />
       </ScrollView>
     </View>
@@ -94,6 +106,13 @@ const styles = StyleSheet.create({
     backgroundColor: COLOURS.background,
   },
   content: {
-    padding: 20,
+    padding: 10,
+  },
+  bagText: {
+    fontSize: 18,
+    paddingBottom: 10,
+  },
+  bagButton: {
+    padding: 10,
   },
 })

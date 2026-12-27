@@ -22,7 +22,7 @@ export function useApi() {
     retries?: number
   }): Promise<T> {
     let lastError: ApiError
-
+    console.log(`Api started for ${url}`)
     for (let i = 1; i <= retries; i++) {
       try {
         const token = await getToken()
@@ -46,7 +46,7 @@ export function useApi() {
         if (err instanceof ApiError) throw err
         lastError = new ApiError(0, getError(err).message) // network/unknown error
       }
-      if (i < RETRIES) {
+      if (i < retries) {
         await sleep(
           Math.min(MAX_SLEEP, 100 * Math.pow(2, i)) + 100 * Math.random(),
         )

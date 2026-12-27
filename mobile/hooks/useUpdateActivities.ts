@@ -1,4 +1,5 @@
 import { DatabaseContext } from "@/context/DatabaseContext"
+import { dropTablesAndSetup } from "@/services/db/sqlite/reset"
 import {
   Activity,
   Bag,
@@ -23,6 +24,8 @@ export function useUpdateActivities() {
   const [status, setStatus] = useState<Status>("idle")
   const [error, setError] = useState<null | string>(null)
   const [isOffline, setIsOffline] = useState(false)
+  const [isFirstUpdate, setIsFirstUpdate] = useState(false)
+  const [isDormant, setIsDormant] = useState(false)
   const { request } = useApi()
   const { database, isReady } = useContext(DatabaseContext)
 
@@ -30,6 +33,26 @@ export function useUpdateActivities() {
     setIsOffline(true)
     setStatus("ready")
   }, [])
+
+  async function resetDatabase() {
+    if (!database) return
+    try {
+      const res = await request<{ success: boolean }>({
+        url: `${SERVER_URL}/strava/test`,
+        options: { method: "GET" },
+        retries: 2,
+      })
+      if (res.success) {
+        await dropTablesAndSetup(database.db)
+        setStatus("running")
+        await updateDatabaseData(true)
+        return true
+      }
+    } catch (error) {
+      console.log("Error resetting database", error)
+    }
+    return false
+  }
 
   async function pollStatus() {
     try {
@@ -76,115 +99,131 @@ export function useUpdateActivities() {
 
     // 2. Server is online and pending items are synced — proceed with activity update
     try {
-      await request({
+      const { message, first_update, dormant } = await request<{
+        message: string
+        first_update: boolean
+        dormant: boolean
+      }>({
         url: `${SERVER_URL}/strava/update-activities`,
         options: { method: "POST" },
         allowedCodes: [409],
       })
 
+      setIsFirstUpdate(first_update)
+      setIsDormant(dormant)
+
       pollStatus()
-    } catch {
+    } catch (error) {
+      console.log("Api error updating activities", error)
       handleOfflineFallback()
     }
   }, [status, database, request, handleOfflineFallback])
 
-  const updateDatabaseData = useCallback(async () => {
-    if (status !== "completed" || !database) return
-    setError(null)
+  const updateDatabaseData = useCallback(
+    async (overrideComplete = false) => {
+      if (!database || (!overrideComplete && status !== "completed")) return
+      setError(null)
 
-    try {
-      const lastUpdatedItem = await getItem("lastUpdated")
-      const lastUpdated = lastUpdatedItem
-        ? new Date(parseInt(lastUpdatedItem))
-        : null
-
-      let currentDate: Date
       try {
-        const bounds = await request<{ upperBound: number }>({
-          url: `${SERVER_URL}/strava/sync-bounds`,
-          retries: 1,
-        })
-        currentDate = new Date(bounds.upperBound)
+        const lastUpdatedItem = await getItem("lastUpdated")
+        const lastUpdated = lastUpdatedItem
+          ? new Date(parseInt(lastUpdatedItem))
+          : null
+
+        let currentDate: Date
+        try {
+          const bounds = await request<{ upperBound: number }>({
+            url: `${SERVER_URL}/strava/sync-bounds`,
+            retries: 1,
+          })
+          currentDate = new Date(bounds.upperBound)
+        } catch {
+          handleOfflineFallback()
+          return
+        }
+
+        let fells, trigs, classifications, fellClassifications, activities, bags
+        try {
+          ;[
+            fells,
+            trigs,
+            classifications,
+            fellClassifications,
+            activities,
+            bags,
+          ] = await Promise.all([
+            getUpdateData<Fell, number>(
+              "fell",
+              lastUpdated,
+              currentDate,
+              request,
+            ),
+            getUpdateData<Trig, number>(
+              "trig",
+              lastUpdated,
+              currentDate,
+              request,
+            ),
+            getUpdateData<Classification, number>(
+              "classification",
+              lastUpdated,
+              currentDate,
+              request,
+            ),
+            getUpdateData<FellClassification, FellClassification>(
+              "fell-classification",
+              lastUpdated,
+              currentDate,
+              request,
+            ),
+            getUpdateData<Activity, number>(
+              "activity",
+              lastUpdated,
+              currentDate,
+              request,
+            ),
+            getUpdateData<Bag, number>(
+              "bag",
+              lastUpdated,
+              currentDate,
+              request,
+            ),
+          ])
+        } catch {
+          handleOfflineFallback()
+          return
+        }
+
+        try {
+          await database.applyDelta({
+            removedBagIds: bags.removedItems,
+            removedFellClassifications: fellClassifications.removedItems,
+            removedActivityIds: activities.removedItems,
+            removedClassificationIds: classifications.removedItems,
+            removedFellIds: fells.removedItems,
+            removedTrigFellIds: trigs.removedItems,
+            fells: fells.items,
+            trigs: trigs.items,
+            classifications: classifications.items,
+            activities: activities.items,
+            fellClassifications: fellClassifications.items,
+            bags: bags.items,
+          })
+        } catch (err) {
+          console.error("SQLite write failed:", err)
+          setError("Failed to save local data")
+          setStatus("failed")
+          return
+        }
+
+        await saveItem("lastUpdated", currentDate.getTime().toString())
+        setStatus("ready")
       } catch {
         handleOfflineFallback()
-        return
       }
-
-      let fells, trigs, classifications, fellClassifications, activities, bags
-      try {
-        ;[
-          fells,
-          trigs,
-          classifications,
-          fellClassifications,
-          activities,
-          bags,
-        ] = await Promise.all([
-          getUpdateData<Fell, number>(
-            "fell",
-            lastUpdated,
-            currentDate,
-            request,
-          ),
-          getUpdateData<Trig, number>(
-            "trig",
-            lastUpdated,
-            currentDate,
-            request,
-          ),
-          getUpdateData<Classification, number>(
-            "classification",
-            lastUpdated,
-            currentDate,
-            request,
-          ),
-          getUpdateData<FellClassification, FellClassification>(
-            "fell-classification",
-            lastUpdated,
-            currentDate,
-            request,
-          ),
-          getUpdateData<Activity, number>(
-            "activity",
-            lastUpdated,
-            currentDate,
-            request,
-          ),
-          getUpdateData<Bag, number>("bag", lastUpdated, currentDate, request),
-        ])
-      } catch {
-        handleOfflineFallback()
-        return
-      }
-
-      try {
-        await database.applyDelta({
-          removedBagIds: bags.removedItems,
-          removedFellClassifications: fellClassifications.removedItems,
-          removedActivityIds: activities.removedItems,
-          removedClassificationIds: classifications.removedItems,
-          removedFellIds: fells.removedItems,
-          removedTrigFellIds: trigs.removedItems,
-          fells: fells.items,
-          trigs: trigs.items,
-          classifications: classifications.items,
-          activities: activities.items,
-          fellClassifications: fellClassifications.items,
-          bags: bags.items,
-        })
-      } catch (err) {
-        console.error("SQLite write failed:", err)
-        setError("Failed to save local data")
-        setStatus("failed")
-        return
-      }
-
-      await saveItem("lastUpdated", currentDate.getTime().toString())
-      setStatus("ready")
-    } catch {
-      handleOfflineFallback()
-    }
-  }, [status, database, request, handleOfflineFallback])
+    },
+    [status, database, request, handleOfflineFallback],
+  )
 
   if (Platform.OS === "web") {
     return {
@@ -194,8 +233,23 @@ export function useUpdateActivities() {
       error: "",
       isOffline: false,
       isReady: true,
+      isFirstUpdate: false,
+      isDormant: false,
+      resetDatabase: async () => {
+        return true
+      },
     }
   }
 
-  return { trigger, updateDatabaseData, status, error, isOffline, isReady }
+  return {
+    trigger,
+    updateDatabaseData,
+    status,
+    error,
+    isOffline,
+    isReady,
+    isFirstUpdate,
+    isDormant,
+    resetDatabase,
+  }
 }

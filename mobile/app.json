@@ -6,13 +6,15 @@
     "orientation": "default",
     "scheme": "fellcounter",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/images/app-icon.png",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE"
+        "foregroundImage": "./assets/images/app-icon.png",
+        "backgroundColor": "#1A381F"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -44,11 +46,18 @@
       "expo-secure-store",
       "expo-font",
       "expo-web-browser",
-      "@clerk/expo"
+      "@clerk/expo",
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "d848486e-d223-400a-a84d-a2118200e9f2"
+      }
     }
   }
 }

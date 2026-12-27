@@ -112,9 +112,9 @@ export const MiniRouteMap = ({
         />
 
         {/* Peak Markers */}
-        {peaks.map((peak, index) => (
+        {peaks.map((peak) => (
           <Marker
-            key={peak.id ?? index}
+            key={peak.id}
             coordinate={{ latitude: peak.latitude, longitude: peak.longitude }}
             // Anchor {x: 0.5, y: 1.0} places the triangle tip directly on the coordinate
             anchor={{ x: 0.5, y: 1.0 }}

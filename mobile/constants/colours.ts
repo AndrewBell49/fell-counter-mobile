@@ -1,4 +1,4 @@
-const lightTheme = {
+export const lightTheme = {
   primary: "#1C241B",
   background: "#F5F7F5",
   text: "#121812",
@@ -10,9 +10,10 @@ const lightTheme = {
   cardSecondary: "#B9D1DC",
   shadow: "#000000",
   transparent: "#00000000",
+  error: "#E53935",
 }
 
-const darkTheme = {
+export const darkTheme = {
   primary: "#E0E0E0",
   background: "#0A0A0A",
   text: "#F5F5F5",
@@ -24,7 +25,10 @@ const darkTheme = {
   cardSecondary: "#38454F",
   shadow: "#000000",
   transparent: "#00000000",
+  error: "#E53935",
 }
+
+export type ThemeColours = typeof lightTheme
 
 export const THEMES = {
   default: { light: lightTheme, dark: darkTheme },

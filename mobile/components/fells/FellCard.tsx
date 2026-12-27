@@ -1,80 +1,94 @@
 import { Text } from "@/components/utils/Text"
 import { COLOURS } from "@/constants/colours"
-import { M_TO_FT } from "@/constants/constants"
-import { IGetPopularFells } from "@/services/db/types"
 import { Ionicons } from "@expo/vector-icons"
 import { router } from "expo-router"
 import React from "react"
 import { Pressable, StyleSheet, View } from "react-native"
 
 interface FellCardProps {
-  item: IGetPopularFells
+  fellId: number
+  fellName: string
   rank: number
   isTied?: boolean
+  mainText: string
+  mainSubText?: string
+  mainIcon: React.ComponentProps<typeof Ionicons>["name"]
+  lowerText: string
+  lowerIcon: React.ComponentProps<typeof Ionicons>["name"]
 }
 
-export const FellCard = React.memo(({ item, rank, isTied }: FellCardProps) => {
-  const elevationMeters = item.elevation
-  const elevationFeet = Math.round(elevationMeters * M_TO_FT)
+export const FellCard = React.memo(
+  ({
+    fellId,
+    fellName,
+    rank,
+    isTied,
+    mainText,
+    mainSubText,
+    mainIcon,
+    lowerText,
+    lowerIcon,
+  }: FellCardProps) => {
+    return (
+      <Pressable
+        style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+        onPress={() =>
+          router.push({
+            pathname: "/fells/[id]",
+            params: { id: fellId },
+          })
+        }>
+        <View style={styles.cardContent}>
+          {/* Left Column: Rank Badge & Main Information */}
+          <View style={styles.leftCol}>
+            <View style={styles.titleRow}>
+              <View style={styles.rankBadge}>
+                <Text style={styles.rankText}>
+                  {isTied ? `=${rank}` : `#${rank}`}
+                </Text>
+              </View>
 
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-      onPress={() =>
-        router.push({
-          pathname: "/fells/[id]",
-          params: { id: item.id },
-        })
-      }>
-      <View style={styles.cardContent}>
-        {/* Left Column: Rank Badge & Main Information */}
-        <View style={styles.leftCol}>
-          <View style={styles.titleRow}>
-            <View style={styles.rankBadge}>
-              <Text style={styles.rankText}>
-                {isTied ? `=${rank}` : `#${rank}`}
+              <Text style={styles.fellName} numberOfLines={1}>
+                {fellName}
               </Text>
             </View>
 
-            <Text style={styles.fellName} numberOfLines={1}>
-              {item.name}
-            </Text>
-          </View>
-
-          <View style={styles.statRow}>
-            <View style={styles.statItem}>
-              <Ionicons
-                name='trending-up-outline'
-                size={12}
-                color={COLOURS.textLight}
-              />
-              <Text style={styles.statText}>
-                {elevationMeters}m ({elevationFeet}ft)
-              </Text>
+            <View style={styles.lowerRow}>
+              <View style={styles.lowerItem}>
+                <Ionicons
+                  name={lowerIcon}
+                  size={12}
+                  color={COLOURS.textLight}
+                />
+                <Text style={styles.lowerText}>{lowerText}</Text>
+              </View>
             </View>
           </View>
-        </View>
 
-        {/* Right Column: Count Badge */}
-        <View style={styles.rightCol}>
-          <View style={styles.fellBadge}>
-            <Ionicons name='triangle' size={11} color={COLOURS.pop} />
-            <Text style={styles.fellBadgeText}>
-              {item.count} {item.count === 1 ? "time" : "times"}
-            </Text>
+          {/* Right Column: Count Badge */}
+          <View style={styles.rightCol}>
+            <View style={styles.mainBadge}>
+              <Ionicons name={mainIcon} size={11} color={COLOURS.pop} />
+              <View style={{ flexDirection: "column" }}>
+                <Text style={styles.mainBadgeText}>{mainText}</Text>
+                {mainSubText && (
+                  <Text style={styles.mainBadgeSubText}>{mainSubText}</Text>
+                )}
+              </View>
+            </View>
           </View>
-        </View>
-      </View>
 
-      <Ionicons
-        name='chevron-forward'
-        size={16}
-        color={COLOURS.textLight}
-        style={styles.chevron}
-      />
-    </Pressable>
-  )
-})
+          <Ionicons
+            name='chevron-forward'
+            size={16}
+            color={COLOURS.textLight}
+            style={styles.chevron}
+          />
+        </View>
+      </Pressable>
+    )
+  },
+)
 
 const styles = StyleSheet.create({
   card: {
@@ -84,9 +98,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 12,
     paddingLeft: 12,
-    paddingRight: 28,
+    paddingRight: 8,
     marginBottom: 8,
-    position: "relative",
     shadowColor: COLOURS.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.05,
@@ -130,17 +143,17 @@ const styles = StyleSheet.create({
     color: COLOURS.text,
     flex: 1,
   },
-  statRow: {
+  lowerRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
-  statItem: {
+  lowerItem: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
   },
-  statText: {
+  lowerText: {
     fontSize: 12,
     fontWeight: "600",
     color: COLOURS.textLight,
@@ -148,7 +161,7 @@ const styles = StyleSheet.create({
   rightCol: {
     alignItems: "flex-end",
   },
-  fellBadge: {
+  mainBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
@@ -159,15 +172,17 @@ const styles = StyleSheet.create({
     borderColor: COLOURS.border,
     borderWidth: 1,
   },
-  fellBadgeText: {
+  mainBadgeText: {
     fontSize: 11,
     fontWeight: "600",
     color: COLOURS.text,
   },
+  mainBadgeSubText: {
+    fontSize: 9,
+    fontWeight: "500",
+    color: COLOURS.text,
+  },
   chevron: {
-    position: "absolute",
-    right: 8,
-    top: "50%",
-    marginTop: -8,
+    marginLeft: 6,
   },
 })

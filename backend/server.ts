@@ -16,7 +16,9 @@ app.use(
     ],
   }),
 )
+app.set("trust proxy", 1)
 
 app.use("/strava", stravaRouter)
 
-app.listen(3000, () => console.log("Server running on http://localhost:3000"))
+const PORT = Number(process.env.PORT) || 3000
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`))

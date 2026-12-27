@@ -5,16 +5,25 @@ import { activities, NewActivity, Activity } from "../../schema/activities"
 export async function insertActivity(
   activity: NewActivity,
 ): Promise<Activity[]> {
-  const { id, updated_at, ...updateColumns } = getTableColumns(activities)
+  const {
+    id,
+    updated_at,
+    description,
+    extra_data_got,
+    recheck_details,
+    checked_date,
+    active,
+    ...summaryColumns
+  } = getTableColumns(activities)
 
   const conflictSet = Object.fromEntries(
-    Object.keys(updateColumns).map((key) => [key, sql.raw(`EXCLUDED.${key}`)]),
+    Object.keys(summaryColumns).map((key) => [key, sql.raw(`EXCLUDED.${key}`)]),
   )
 
   const hasChanges = or(
-    ...Object.keys(updateColumns).map(
+    ...Object.keys(summaryColumns).map(
       (key) =>
-        sql`${activities[key as keyof typeof updateColumns]} IS DISTINCT FROM EXCLUDED.${sql.raw(key)}`,
+        sql`${activities[key as keyof typeof summaryColumns]} IS DISTINCT FROM EXCLUDED.${sql.raw(key)}`,
     ),
   )
 

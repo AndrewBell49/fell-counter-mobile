@@ -1,12 +1,15 @@
+import ManualBagButton from "@/components/activities/ManualBagButton"
 import BagCard from "@/components/fells/BagCard"
 import Classifications from "@/components/fells/Classifications"
 import TerrainMap from "@/components/fells/TerrainMap"
+import TrigpointInfo from "@/components/fells/TrigpointInfo"
 import HeaderBar from "@/components/utils/HeaderBar"
 import { Loading } from "@/components/utils/Loading"
 import { Text } from "@/components/utils/Text"
 import { Visual } from "@/components/utils/Visual"
 import { COLOURS } from "@/constants/colours"
 import { M_TO_FT } from "@/constants/constants"
+import { useApi } from "@/hooks/useApi"
 import { useDatabase } from "@/hooks/useDatabase"
 import { IGetFellInfo } from "@/services/db/types"
 import { getDetailDepth } from "@/services/navigation/detailNavigation"
@@ -22,6 +25,7 @@ export default function FellDetailsScreen() {
   const fellId = Number(id)
   const currentDetailDepth = getDetailDepth(detailDepth)
 
+  const { request } = useApi()
   const database = useDatabase()
   const [fellInfo, setFellInfo] = useState<IGetFellInfo | undefined | null>(
     null,
@@ -56,6 +60,11 @@ export default function FellDetailsScreen() {
   const elevationMeters = fellInfo.elevation
   const elevationFeet = Math.round(elevationMeters * M_TO_FT)
 
+  const isApproximateElevation = Boolean(
+    fellInfo.trig &&
+    fellInfo.trigs.filter((trig) => trig.approximateElevation).length > 0,
+  )
+
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -63,18 +72,47 @@ export default function FellDetailsScreen() {
       <HeaderBar text={"Fell Details"} />
 
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.fellTitle}>{fellInfo.name}</Text>
-
-        <Text style={styles.elevationText}>
-          {elevationMeters}m ({elevationFeet} ft)
+        <Text style={styles.fellTitle}>
+          {fellInfo.name}
+          {fellInfo.trig ? " (Trigpoint)" : ""}
         </Text>
 
-        <TerrainMap fellInfo={fellInfo} />
+        <Text style={styles.elevationText}>
+          {elevationMeters}m ({elevationFeet} ft){" "}
+          {isApproximateElevation ? "*" : ""}
+        </Text>
+
+        {isApproximateElevation && (
+          <Text style={styles.approxText}>
+            Note: The elevation of this trig is approximate
+          </Text>
+        )}
+
+        <TerrainMap
+          latitude={fellInfo.latitude}
+          longitude={fellInfo.longitude}
+          name={fellInfo.name}
+          elevation={fellInfo.elevation}
+          bagged={fellInfo.bags.length > 0}
+        />
+
+        <TrigpointInfo trigs={fellInfo.trigs} />
+
+        <ManualBagButton
+          text={"Bag not shown below, or didn't Strava an activity?"}
+          fellId={id}
+        />
 
         <BagCard
           fellInfo={fellInfo}
           fellId={fellId}
           detailDepth={currentDetailDepth}
+          removeBag={async (bagId) => {
+            await database.removeBag(bagId, request)
+            database.getFellInfo(fellId).then((fellInfo) => {
+              setFellInfo(fellInfo)
+            })
+          }}
         />
 
         <Classifications fellInfo={fellInfo} />
@@ -89,7 +127,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLOURS.background,
   },
   content: {
-    padding: 20,
+    padding: 10,
   },
   fellTitle: {
     fontSize: 28,
@@ -102,5 +140,18 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: COLOURS.textLight,
     marginBottom: 20,
+  },
+  approxText: {
+    fontSize: 10,
+    fontWeight: "400",
+    color: COLOURS.textLight,
+    marginBottom: 20,
+  },
+  bagText: {
+    fontSize: 16,
+    paddingBottom: 10,
+  },
+  bagButton: {
+    padding: 10,
   },
 })

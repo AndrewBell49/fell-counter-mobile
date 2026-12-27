@@ -7,7 +7,7 @@ import {
 } from "@/services/navigation/detailNavigation"
 import { Ionicons } from "@expo/vector-icons"
 import React from "react"
-import { Alert, Pressable, StyleSheet, View } from "react-native"
+import { Alert, Image, Pressable, StyleSheet, View } from "react-native"
 
 function getOrdinalSuffix(n: number): string {
   const s = ["th", "st", "nd", "rd"]
@@ -79,18 +79,32 @@ export default function ActivityFellsList({
                   detailDepth,
                 )
               }>
-              <Ionicons
-                name='triangle'
-                size={20}
-                color={COLOURS.graph}
-                style={styles.fellIcon}
-              />
+              {bag.trig ? (
+                <Image
+                  source={require("@/assets/images/trig.png")}
+                  style={[
+                    { width: 20, height: 20, tintColor: COLOURS.graph },
+                    styles.fellIcon,
+                  ]}
+                  resizeMode='contain'
+                />
+              ) : (
+                <Ionicons
+                  name='triangle'
+                  size={20}
+                  color={COLOURS.graph}
+                  style={styles.fellIcon}
+                />
+              )}
 
               <View style={styles.fellDetails}>
-                <Text style={styles.fellTitle}>{bag.fellName}</Text>
+                <Text style={styles.fellTitle}>
+                  {bag.fellName}
+                  {bag.manual ? " (manually added)" : ""}
+                </Text>
                 <Text style={styles.bagOccurrenceText}>
                   {isMultiple
-                    ? `${getOrdinalSuffix(bag.bagOccurrence)} bag of this fell for this activity • ${bag.elevation}m`
+                    ? `${bag.elevation}m • ${getOrdinalSuffix(bag.bagOccurrence)} bag of this fell for this activity`
                     : `${bag.elevation}m`}
                 </Text>
               </View>
@@ -103,7 +117,11 @@ export default function ActivityFellsList({
                   e.stopPropagation()
                   handleRemovePress(bag)
                 }}>
-                <Ionicons name='trash-outline' size={20} color='#e53935' />
+                <Ionicons
+                  name='trash-outline'
+                  size={20}
+                  color={COLOURS.error}
+                />
               </Pressable>
             </Pressable>
           )

@@ -1,10 +1,26 @@
 import { db } from "../.."
-import { eq, min, max, and, isNull, gte, gt, lt } from "drizzle-orm"
-import { activities, Activity } from "../../schema/activities"
+import {
+  eq,
+  min,
+  max,
+  and,
+  isNull,
+  gte,
+  gt,
+  lt,
+  or,
+  lte,
+  sql,
+  ilike,
+  desc,
+} from "drizzle-orm"
+import {
+  activities,
+  Activity,
+  isActiveActivity,
+  isInactiveActivity,
+} from "../../schema/activities"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
-
-const isActiveActivity = eq(activities.active, true)
-const isInactiveActivity = eq(activities.active, false)
 
 interface GetMinMaxActivityDateParams {
   maxDate: Date
@@ -33,7 +49,7 @@ export async function getMinMaxActivityDate(
   }
 }
 
-export async function getAllActiveActivities(
+export async function getActivityDelta(
   userId: number,
   page: number | undefined,
   startDate: Date,
@@ -53,45 +69,20 @@ export async function getAllActiveActivities(
       average_speed: activities.average_speed,
       max_speed: activities.max_speed,
       summary_polyline: activities.summary_polyline,
+      is_active: isActiveActivity,
     })
     .from(activities)
     .where(
       and(
-        isActiveActivity,
         eq(activities.user_id, userId),
         gte(activities.updated_at, startDate),
         lt(activities.updated_at, endDate),
         page !== undefined ? gt(activities.id, page) : undefined,
+        or(isActiveActivity, isInactiveActivity),
       ),
     )
     .orderBy(activities.id)
     .limit(ROW_RETURN_LIMIT)
-}
-
-export async function getAllInactiveActivityIds(
-  userId: number,
-  page: number | undefined,
-  startDate: Date,
-  endDate: Date,
-) {
-  const result = await db
-    .select({
-      id: activities.id,
-    })
-    .from(activities)
-    .where(
-      and(
-        isInactiveActivity,
-        eq(activities.user_id, userId),
-        gte(activities.updated_at, startDate),
-        lt(activities.updated_at, endDate),
-        page !== undefined ? gt(activities.id, page) : undefined,
-      ),
-    )
-    .orderBy(activities.id)
-    .limit(ROW_RETURN_LIMIT)
-
-  return result
 }
 
 export async function getAllUncheckedActivities(
@@ -111,7 +102,7 @@ export async function getAllUncheckedActivities(
   return result
 }
 
-export async function getAllActivitiesNoExtraData(
+export async function getAllRecheckableActivities(
   userId: number,
 ): Promise<Activity[]> {
   const result = await db
@@ -121,9 +112,50 @@ export async function getAllActivitiesNoExtraData(
       and(
         isActiveActivity,
         eq(activities.user_id, userId),
-        eq(activities.extra_data_got, false),
+        eq(activities.recheck_details, true),
       ),
     )
 
   return result
+}
+
+export async function getAllActivityIdsForUpdate(
+  userId: number,
+): Promise<number[]> {
+  const result = await db
+    .select({
+      id: activities.id,
+    })
+    .from(activities)
+    .where(
+      and(
+        isActiveActivity,
+        eq(activities.user_id, userId),
+        or(
+          eq(activities.extra_data_got, false),
+          and(
+            eq(activities.recheck_details, true),
+            or(
+              isNull(activities.checked_date),
+              lte(activities.checked_date, sql`NOW() - INTERVAL '4 hour'`),
+            ),
+          ),
+        ),
+      ),
+    )
+
+  return result.map((result) => result.id)
+}
+
+export async function checkActivityFromUser(
+  activityId: number,
+  userId: number,
+) {
+  const result = await db
+    .select()
+    .from(activities)
+    .where(and(eq(activities.id, activityId), eq(activities.user_id, userId)))
+
+  if (result.length === 0) return false
+  return true
 }

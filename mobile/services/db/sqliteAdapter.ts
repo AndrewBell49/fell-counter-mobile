@@ -1,20 +1,35 @@
 ﻿import { RequestFn } from "@/hooks/useApi"
 import { SQLiteDatabase } from "expo-sqlite"
-import { sendBagUpdates } from "../strava/updateBags"
+import { ActivityFromSearch, FellFromSearch } from "../strava/search"
 import { DatabaseAdapter } from "./databaseAdapter"
 import { insertActivities } from "./sqlite/activity/insertActivity"
 import { removeActivities } from "./sqlite/activity/removeActivity"
-import { insertBags } from "./sqlite/bag/insertBag"
+import {
+  getActivityById,
+  searchActivities,
+} from "./sqlite/activity/selectActivity"
+import { insertBags, updateBagId } from "./sqlite/bag/insertBag"
 import { removeBags } from "./sqlite/bag/removeBag"
 import { getMaxMinBagDate } from "./sqlite/bag/selectBag"
 import { selectBagById } from "./sqlite/bag/selectBagById"
 import { insertClassifications } from "./sqlite/classification/insertClassification"
 import { removeClassifications } from "./sqlite/classification/removeClassification"
+import { deleteExcludeSport } from "./sqlite/excludeSports/deleteExcludeSport"
+import { insertExcludeSport } from "./sqlite/excludeSports/insertExcludeSport"
+import {
+  getAllSportsAndExclude,
+  selectExcludeSports,
+} from "./sqlite/excludeSports/selectExcludeSport"
 import { insertFellClassifications } from "./sqlite/fellClassification/insertFellClassification"
 import { removeFellClassifications } from "./sqlite/fellClassification/removeFellClassification"
 import { insertFells } from "./sqlite/fells/insertFell"
 import { removeFells } from "./sqlite/fells/removeFell"
 import { removeOrphanedFells } from "./sqlite/fells/removeOrphanedFells"
+import {
+  getFellById,
+  getFellsByIds,
+  searchFells,
+} from "./sqlite/fells/selectFell"
 import {
   insertPendingSync,
   type NewPendingSync,
@@ -30,6 +45,10 @@ import type {
   FellClassification,
   PendingSync,
 } from "./sqlite/schema"
+import { insertSettings } from "./sqlite/settings/insertSettings"
+import { selectSettings } from "./sqlite/settings/selectSettings"
+import { addBag } from "./sqlite/sync/addBag"
+import { removeBag } from "./sqlite/sync/removeBag"
 import { applyDelta } from "./sqlite/sync/syncDelta"
 import type { SyncDelta } from "./sqlite/sync/types"
 import { getActivities } from "./sqlite/visuals/getActivities"
@@ -43,6 +62,7 @@ import { getBagLocationsByClassification } from "./sqlite/visuals/getBagLocation
 import { getBagsByCountry } from "./sqlite/visuals/getBagsByCountry"
 import { getBagsInDateOrder } from "./sqlite/visuals/getBagsInDateOrder"
 import { getFellInfo } from "./sqlite/visuals/getFellInfo"
+import { getHighFells } from "./sqlite/visuals/getHighFells"
 import { getPopularFells } from "./sqlite/visuals/getPopularFells"
 import { getRecentActivity } from "./sqlite/visuals/getRecentActivity"
 import type {
@@ -50,19 +70,32 @@ import type {
   IGetActivitiesParams,
   IGetActivityDistanceInDateOrder,
   IGetActivityInfo,
+  IGetAllSportsAndExclude,
   IGetBagCount,
   IGetBagHeightBoxPlot,
   IGetBagsInDateOrder,
   IGetCountryBag,
   IGetFellInfo,
   IGetFellLocations,
+  IGetHighFells,
   IGetMaxMinBagDate,
   IGetPopularFells,
   IGetSportCount,
 } from "./types"
 
 export class SQLiteAdapter implements DatabaseAdapter {
-  constructor(private db: SQLiteDatabase) {}
+  constructor(public db: SQLiteDatabase) {}
+
+  // General requests
+  getFellsByIds(fellIds: number[]): Promise<Fell[]> {
+    return getFellsByIds(this.db, fellIds)
+  }
+  getFellById(fellId: number): Promise<Fell | null> {
+    return getFellById(this.db, fellId)
+  }
+  getActivityById(activityId: number): Promise<Activity | null> {
+    return getActivityById(this.db, activityId)
+  }
 
   // Updating database
   insertFells(fells: Fell[] | Fell): Promise<void> {
@@ -127,6 +160,9 @@ export class SQLiteAdapter implements DatabaseAdapter {
   getPopularFells(count: number): Promise<IGetPopularFells[]> {
     return getPopularFells(this.db, count)
   }
+  getHighFells(count: number): Promise<IGetHighFells[]> {
+    return getHighFells(this.db, count)
+  }
 
   // Sport Visuals
   getSportCounts(): Promise<IGetSportCount[]> {
@@ -184,27 +220,43 @@ export class SQLiteAdapter implements DatabaseAdapter {
     return getRecentActivity(this.db)
   }
 
+  updateBagId(currentId: number, newId: number): Promise<void> {
+    return updateBagId(this.db, currentId, newId)
+  }
   async removeBag(bagId: number, request: RequestFn): Promise<void> {
-    const bag = await selectBagById(this.db, bagId)
-    if (!bag) return
+    await removeBag(this.db, bagId, request)
+  }
+  async addBag(bag: Omit<Bag, "id">, request: RequestFn): Promise<void> {
+    await addBag(this.db, bag, request)
+  }
 
-    await removeBags(this.db, [bagId])
+  // Searching
+  searchActivities(search: string): Promise<ActivityFromSearch[]> {
+    return searchActivities(this.db, search)
+  }
+  searchFells(search: string): Promise<FellFromSearch[]> {
+    return searchFells(this.db, search)
+  }
 
-    const status = await sendBagUpdates([], [bagId], request)
+  // Exclude sports
+  getAllSportsAndExclude(): Promise<IGetAllSportsAndExclude[]> {
+    return getAllSportsAndExclude(this.db)
+  }
+  insertExcludeSport(sport: string): Promise<void> {
+    return insertExcludeSport(this.db, sport)
+  }
+  deleteExcludeSport(sport: string): Promise<void> {
+    return deleteExcludeSport(this.db, sport)
+  }
+  selectExcludeSports(): Promise<string[]> {
+    return selectExcludeSports(this.db)
+  }
 
-    if (status === "RETRY") {
-      await this.insertPendingSync({
-        action: "REMOVE_BAG",
-        payload: JSON.stringify({
-          bagId,
-          fell_id: bag.fell_id,
-          activity_id: bag.activity_id,
-          bag_date: bag.bag_date,
-        }),
-        created_at: Date.now(),
-      })
-    } else if (status === "ERROR") {
-      await this.removePendingSyncByActionAndBagId("REMOVE_BAG", bagId)
-    }
+  // Settings
+  getSetting(key: string): Promise<string | null> {
+    return selectSettings(this.db, key)
+  }
+  setSettings(key: string, value: string): Promise<void> {
+    return insertSettings(this.db, key, value)
   }
 }

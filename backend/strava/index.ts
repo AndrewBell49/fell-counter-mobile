@@ -1,5 +1,8 @@
 import { ErrorRequestHandler, Router } from "express"
-import { updateActivities } from "./routes/updateActivities"
+import {
+  updateActivitiesFull,
+  updateActivitiesQuick,
+} from "./routes/updateActivities"
 import { getUser } from "./routes/user/index"
 import { getBagData } from "./routes/bagData"
 import { getActivityData } from "./routes/activityData"
@@ -11,14 +14,56 @@ import { getSyncBounds } from "./routes/syncBounds"
 import { activeJobs } from "../lib/jobs/activeJobs"
 import { handleUpdateBags } from "./routes/bagFells"
 import { authMiddleware } from "../lib/authMiddleware"
+import { verifyStravaWebhook } from "./routes/webhook/verifyWebhook"
+import { handleStravaWebhook } from "./routes/webhook/handleWebhook"
+import { checkIsDormantUser } from "../db/schema/users"
+import { getFellSearch } from "./routes/fellSearch"
+import { handleRecheckActivity } from "./routes/recheckActivity"
+import {
+  apiLimiter,
+  dataLoadingLimiter,
+  heavyJobLimiter,
+  updateActivityJobLimiter,
+  webhookLimiter,
+} from "../lib/ratelimit/rateLimiters"
 
 const router = Router()
+
+router.get("/webhook", webhookLimiter, verifyStravaWebhook)
+router.post("/webhook", webhookLimiter, handleStravaWebhook)
 
 router.use(authMiddleware)
 
 // All routes below
-router.post("/update-activities", (req, res) => {
-  if (activeJobs.has(res.locals.user.clerk_id)) {
+router.get("/test", (_, res) => {
+  return res.status(200).json({ success: true })
+})
+router.get("/update-activities/status", (_, res) => {
+  const job = activeJobs.get(res.locals.user.clerk_id)
+  res.json({ status: job?.status ?? "idle" })
+})
+
+// Downloading paginated data require higher limits
+router.get("/bag-data/:page", dataLoadingLimiter, getBagData)
+router.get(
+  "/fell-classification-data/:page",
+  dataLoadingLimiter,
+  getFellClassificationData,
+)
+router.get("/trig-data/:page", dataLoadingLimiter, getTrigData)
+router.get("/activity-data/:page", dataLoadingLimiter, getActivityData)
+router.get(
+  "/classification-data/:page",
+  dataLoadingLimiter,
+  getClassificationData,
+)
+router.get("/fell-data/:page", dataLoadingLimiter, getFellData)
+
+// Apply general limit to everything below
+router.use(apiLimiter)
+
+router.post("/update-activities", updateActivityJobLimiter, (_, res) => {
+  if (activeJobs.get(res.locals.user.clerk_id)?.status === "running") {
     return res
       .status(409)
       .json({ error: "This user is already running an update job" })
@@ -26,23 +71,34 @@ router.post("/update-activities", (req, res) => {
 
   activeJobs.set(res.locals.user.clerk_id, { status: "running" })
 
-  res.status(202).json({ message: "Successfully started updating activities" })
+  const dormantUser = checkIsDormantUser(res.locals.user)
 
-  updateActivities(res.locals.user)
+  res.status(202).json({
+    message: "Successfully started updating activities",
+    first_update: res.locals.user.first_update,
+    dormant: dormantUser,
+  })
+
+  // full check if user is inactive coming back
+  if (
+    res.locals.user.first_update ||
+    !res.locals.user.data_back_checked ||
+    dormantUser
+  ) {
+    updateActivitiesFull(res.locals.user, dormantUser)
+  } else {
+    updateActivitiesQuick(res.locals.user)
+  }
 })
-router.post("/update-bags", handleUpdateBags)
-router.get("/update-activities/status", (req, res) => {
-  const job = activeJobs.get(res.locals.user.clerk_id)
-  res.json({ status: job?.status ?? "idle" })
-})
+router.post("/update-bags", heavyJobLimiter, handleUpdateBags)
 router.get("/user", getUser)
 router.get("/sync-bounds", getSyncBounds)
-router.get("/bag-data/:page", getBagData)
-router.get("/activity-data/:page", getActivityData)
-router.get("/fell-data/:page", getFellData)
-router.get("/trig-data/:page", getTrigData)
-router.get("/fell-classification-data/:page", getFellClassificationData)
-router.get("/classification-data/:page", getClassificationData)
+router.get("/search-fells", getFellSearch)
+router.post(
+  "/recheck-activity/:activityId",
+  heavyJobLimiter,
+  handleRecheckActivity,
+)
 
 // Error handling middleware
 const errorHandler: ErrorRequestHandler = (err, req, res, next) => {

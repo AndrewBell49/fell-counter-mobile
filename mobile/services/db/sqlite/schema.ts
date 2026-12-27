@@ -1,3 +1,30 @@
+export enum Category {
+  "ACTIVE" = "active station",
+  "INTERSECTED" = "intersected station",
+  "FBM" = "fundamental benchmark",
+  "OTHER" = "other",
+  "SURVEY_MARK" = "survey mark",
+  "PILLAR" = "pillar",
+  "UNKNOWN" = "unknown",
+}
+
+export enum Condition {
+  "G" = "in good condition",
+  "S" = "in slightly damaged condition",
+  "C" = "converted",
+  "D" = "damaged",
+  "R" = "with just remains left",
+  "T" = "toppled over",
+  "M" = "moved",
+  "V" = "unreachable but visible",
+  "Q" = "possibly missing",
+  "N" = "unfindable",
+  "X" = "destroyed",
+  "P" = "inaccessible",
+  "U" = "in unknown condition",
+  "Z" = "in unknown condition",
+}
+
 export interface Fell {
   id: number
   name: string
@@ -13,8 +40,8 @@ export interface Trig {
   fell_id: number
   trigpointing_id: number
   waypoint: string | null
-  category_code: string | null
-  condition: string | null
+  category_code: string
+  condition: string
   county: string | null
   town: string | null
   approximate_elevation: boolean
@@ -49,8 +76,9 @@ export interface Activity {
 export interface Bag {
   id: number
   fell_id: number
-  activity_id: number
-  bag_date: number
+  activity_id: number | null
+  bag_date: number | null
+  manual: boolean
 }
 
 export interface PendingSync {

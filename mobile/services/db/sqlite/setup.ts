@@ -3,8 +3,12 @@ import * as SQLite from "expo-sqlite"
 import type { DB_TYPE } from "./constants"
 import { DB_NAME } from "./constants"
 
-export async function setupDatabase(): Promise<SQLite.SQLiteDatabase> {
-  const db = await SQLite.openDatabaseAsync(DB_NAME)
+export async function setupDatabase(
+  db?: SQLite.SQLiteDatabase,
+): Promise<SQLite.SQLiteDatabase> {
+  if (!db) {
+    db = await SQLite.openDatabaseAsync(DB_NAME)
+  }
 
   await db.execAsync(`
     CREATE TABLE IF NOT EXISTS fells (
@@ -49,8 +53,8 @@ export async function setupDatabase(): Promise<SQLite.SQLiteDatabase> {
       fell_id INTEGER NOT NULL REFERENCES fells(id),
       trigpointing_id INTEGER NOT NULL PRIMARY KEY ,
       waypoint TEXT,
-      category_code TEXT,
-      condition TEXT,
+      category_code TEXT NOT NULL,
+      condition TEXT NOT NULL,
       county TEXT,
       town TEXT,
       approximate_elevation INTEGER NOT NULL
@@ -59,8 +63,9 @@ export async function setupDatabase(): Promise<SQLite.SQLiteDatabase> {
     CREATE TABLE IF NOT EXISTS bags (
       id INTEGER NOT NULL PRIMARY KEY,
       fell_id INTEGER NOT NULL REFERENCES fells(id),
-      activity_id INTEGER NOT NULL REFERENCES activities(id),
-      bag_date INTEGER NOT NULL
+      activity_id INTEGER REFERENCES activities(id),
+      bag_date INTEGER,
+      manual INTEGER NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS pending_sync (
@@ -68,6 +73,15 @@ export async function setupDatabase(): Promise<SQLite.SQLiteDatabase> {
       action TEXT NOT NULL,
       payload TEXT NOT NULL,
       created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS exclude_sports (
+      sport TEXT NOT NULL PRIMARY KEY
+    );
+
+    CREATE TABLE IF NOT EXISTS settings (
+      key TEXT NOT NULL PRIMARY KEY,
+      value TEXT
     );
     `)
 
@@ -78,8 +92,7 @@ export function requireDb(db: DB_TYPE): asserts db is NonNullable<DB_TYPE> {
   if (!db) throw new Error("Database not initialised")
 }
 
-export async function resetDatabase(): Promise<void> {
+async function totalDatabaseReset(): Promise<void> {
   await SQLite.deleteDatabaseAsync(DB_NAME)
   await deleteItem("lastUpdated")
-  console.log("Reset Database")
 }

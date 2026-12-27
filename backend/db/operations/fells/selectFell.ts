@@ -8,8 +8,8 @@ import {
   gt,
   lt,
   or,
-  not,
-  exists,
+  ilike,
+  sql,
 } from "drizzle-orm"
 import { ROW_RETURN_LIMIT } from "../../../lib/constants"
 import { Fell, fells, isActiveFell, isInactiveFell } from "../../schema/fells"
@@ -18,7 +18,6 @@ import {
   fellClassifications,
   isActiveFellClassification,
 } from "../../schema/fellClassifications"
-import { trigs } from "../../schema/trigs"
 import { isAllowedFell } from "./filterFells"
 
 interface getFellsInRangeParams {
@@ -63,7 +62,7 @@ export async function getFellFromId(fellId: number): Promise<Fell | null> {
   return result[0]
 }
 
-export async function getAllActiveUserFells(
+export async function getUserFellDelta(
   userId: number,
   page: number | undefined,
   startDate: Date,
@@ -106,7 +105,7 @@ export async function getAllActiveUserFells(
       ),
     )
 
-  const result = await db
+  return await db
     .select({
       id: fells.id,
       name: fells.name,
@@ -116,69 +115,60 @@ export async function getAllActiveUserFells(
       country: fells.country,
       trig: fells.trig,
       trig_attached: fells.trig_attached,
+      is_active: isActiveFell,
     })
     .from(fells)
     .where(
       and(
-        isActiveFell,
-        // In scope: either classified (public) or bagged by this user
+        // Shared scope: either classified (public) or bagged by this user
         or(
           inArray(fells.id, classifiedFellsSubquery),
           inArray(fells.id, baggedFellsSubquery),
         ),
-        // Delta: something about this fell actually changed/became relevant
-        or(
-          and(gte(fells.updated_at, startDate), lt(fells.updated_at, endDate)),
-          inArray(fells.id, newlyBaggedSubquery),
-          inArray(fells.id, newlyClassifiedSubquery),
-        ),
-        // If it is a trig, it must be a Pillar
-        isAllowedFell,
         page !== undefined ? gt(fells.id, page) : undefined,
+        or(
+          and(
+            isActiveFell,
+            isAllowedFell,
+            or(
+              and(
+                gte(fells.updated_at, startDate),
+                lt(fells.updated_at, endDate),
+              ),
+              inArray(fells.id, newlyBaggedSubquery),
+              inArray(fells.id, newlyClassifiedSubquery),
+            ),
+          ),
+          and(
+            isInactiveFell,
+            gte(fells.updated_at, startDate),
+            lt(fells.updated_at, endDate),
+          ),
+        ),
       ),
     )
     .orderBy(fells.id)
     .limit(ROW_RETURN_LIMIT)
-
-  return result
 }
 
-// get inactive fells that are either classified or bagged by this user
-export async function getAllInactiveUserFellIds(
-  userId: number,
-  page: number | undefined,
-  startDate: Date,
-  endDate: Date,
-) {
-  const classifiedFellsSubquery = db
-    .selectDistinct({ fell_id: fellClassifications.fell_id })
-    .from(fellClassifications)
-    .where(isActiveFellClassification)
-
-  const baggedFellsSubquery = db
-    .selectDistinct({ fell_id: bags.fell_id })
-    .from(bags)
-    .where(and(isActiveBag, eq(bags.user_id, userId)))
-
-  const result = await db
+export async function getFellsFromSearch(search: string, limit: number) {
+  const escaped = search.replace(/[\\%_]/g, "\\$&")
+  const results = await db
     .select({
       id: fells.id,
+      name: fells.name,
+      country: fells.country,
+      elevation: fells.elevation,
+      latitude: fells.latitude,
+      longitude: fells.longitude,
     })
     .from(fells)
-    .where(
-      and(
-        isInactiveFell,
-        or(
-          inArray(fells.id, classifiedFellsSubquery),
-          inArray(fells.id, baggedFellsSubquery),
-        ),
-        gte(fells.updated_at, startDate),
-        lt(fells.updated_at, endDate),
-        page !== undefined ? gt(fells.id, page) : undefined,
-      ),
+    .where(and(isActiveFell, ilike(fells.name, `%${escaped}%`)))
+    .orderBy(
+      sql`CASE WHEN ${ilike(fells.name, `${escaped}%`)} THEN 0 ELSE 1 END`,
+      fells.name,
     )
-    .orderBy(fells.id)
-    .limit(ROW_RETURN_LIMIT)
+    .limit(limit)
 
-  return result
+  return results
 }
