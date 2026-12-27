@@ -9,7 +9,7 @@
     "db:seed": "tsx db/seed/seed.ts",
     "db:update": "tsx db/seed/update.ts",
     "db:migrate": "npx drizzle-kit push",
-    "build": "tsc",
+    "build": "tsc --skipLibCheck",
     "start": "node dist/server.js"
   },
   "keywords": [],
