@@ -30,7 +30,7 @@ export async function handleUpdateBags(req: Request, res: Response) {
   addBags.forEach((tempBag) => {
     const newBag = newBags.find(
       (b) =>
-        !bagMap.values().toArray().includes(b.id) &&
+        !bagMap.has(b.id) &&
         b.activity_id === tempBag.activity_id &&
         b.bag_date?.getTime() === tempBag.bag_date &&
         b.fell_id === tempBag.fell_id &&

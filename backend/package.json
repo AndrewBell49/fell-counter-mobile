@@ -15,7 +15,6 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "module",
   "dependencies": {
     "@clerk/backend": "^3.25.0",
     "@libsql/client": "^0.17.3",
