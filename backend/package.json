@@ -8,7 +8,9 @@
     "dev": "concurrently \"npx tsx watch server.ts\" \"ngrok http 3000\"",
     "db:seed": "tsx db/seed/seed.ts",
     "db:update": "tsx db/seed/update.ts",
-    "db:migrate": "npx drizzle-kit push"
+    "db:migrate": "npx drizzle-kit push",
+    "build": "tsc",
+    "start": "node dist/server.js"
   },
   "keywords": [],
   "author": "",
