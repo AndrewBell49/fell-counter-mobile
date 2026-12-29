@@ -110,3 +110,16 @@ export async function runDescriptionUpdateInBackground(
     activeDescriptionJobs.delete(user.clerk_id)
   }
 }
+
+export async function updateActivityFromWebhook(
+  user: User,
+  activityId: number,
+) {
+  const accessToken = await getAccessTokenFromUser(user)
+
+  const activityDetails = await getActivityDetailsFull(accessToken, activityId)
+
+  await insertActivity({ ...activityDetails, user_id: user.id, id: activityId })
+
+  await saveBagsFromActivity(user, activityId, activityDetails.start_date)
+}
