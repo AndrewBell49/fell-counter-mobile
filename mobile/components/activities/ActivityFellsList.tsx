@@ -7,7 +7,8 @@ import {
 } from "@/services/navigation/detailNavigation"
 import { Ionicons } from "@expo/vector-icons"
 import React from "react"
-import { Alert, Image, Pressable, StyleSheet, View } from "react-native"
+import { Image, Pressable, StyleSheet, View } from "react-native"
+import { showConfirm } from "../utils/Alert"
 
 function getOrdinalSuffix(n: number): string {
   const s = ["th", "st", "nd", "rd"]
@@ -33,18 +34,13 @@ export default function ActivityFellsList({
   }, {})
 
   const handleRemovePress = (bag: IActivityBaggedFell) => {
-    Alert.alert(
-      "Remove Bag",
-      `Are you sure you want to remove this bag for ${bag.fellName}?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: () => onRemoveBag(bag.bagId),
-        },
-      ],
-    )
+    showConfirm({
+      title: "Remove Bag",
+      message: `Are you sure you want to remove this bag for ${bag.fellName}?`,
+      confirmText: "Remove",
+      destructive: true,
+      onConfirm: () => onRemoveBag(bag.bagId),
+    })
   }
 
   const currentActivity: DetailDestination = {

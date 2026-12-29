@@ -6,6 +6,7 @@ import { User } from "../../../db/schema/users"
 import { updateActivity } from "../../../db/operations/activities/updateActivity"
 import { makeRequest } from "../../requests/retryRequest"
 import { updateUser } from "../../../db/operations/users/updateUser"
+import { getError } from "../../../lib/errors/errorMessage"
 
 // max per page allowed
 const PER_PAGE = 200
@@ -144,22 +145,29 @@ export async function getActivityDetailsFull(
 export async function updateActivityDescription(
   user: User,
   activityIds: number[],
-) {
+): Promise<boolean> {
   const accessToken = await getAccessTokenFromUser(user)
 
   for (const activityId of activityIds) {
     try {
       const activityInfo = await getActivityDetailsFull(accessToken, activityId)
-
       await updateActivity(activityId, activityInfo)
     } catch (err) {
+      const message = getError(err).message
+      if (message.includes("404")) {
+        await updateActivity(activityId, {
+          extra_data_got: true,
+          checked_date: new Date(),
+        })
+        continue
+      }
+
       console.warn(
-        `Could not fetch description for activity ${activityId}. Not inserting`,
+        `Stopping description updates at activity ${activityId}: ${message}`,
       )
-      return
+      return false
     }
   }
 
-  // when all activity descriptions (from the past), are checked, the user is considered up to date
-  await updateUser(user.id, { data_back_checked: true })
+  return true
 }

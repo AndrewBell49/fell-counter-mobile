@@ -25,3 +25,11 @@ export async function getUserFromStravaId(
 
   return result[0] ?? null
 }
+
+export async function getUsersNeedingDescriptionUpdate(limit = 5) {
+  return db
+    .select()
+    .from(users)
+    .where(eq(users.data_back_checked, false))
+    .limit(limit)
+}
