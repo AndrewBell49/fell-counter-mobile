@@ -79,12 +79,11 @@ router.post("/update-activities", updateActivityJobLimiter, (_, res) => {
     dormant: dormantUser,
   })
 
+  const needsBackCheck =
+    res.locals.user.is_premium && !res.locals.user.data_back_checked
+
   // full check if user is inactive coming back
-  if (
-    res.locals.user.first_update ||
-    !res.locals.user.data_back_checked ||
-    dormantUser
-  ) {
+  if (res.locals.user.first_update || needsBackCheck || dormantUser) {
     updateActivitiesFull(res.locals.user, dormantUser)
   } else {
     updateActivitiesQuick(res.locals.user)

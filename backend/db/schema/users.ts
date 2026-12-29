@@ -17,6 +17,7 @@ export const users = pgTable("users", {
   last_update_request: timestamp().notNull().defaultNow(),
   data_back_checked: boolean().notNull().default(false),
   first_update: boolean().notNull().default(true),
+  is_premium: boolean().notNull().default(false),
   active: boolean().notNull().default(true),
 })
 
