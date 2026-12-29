@@ -19,18 +19,18 @@ export function LocationButton({
       disabled={disabled}
       activeOpacity={0.8}>
       <Svg width={22} height={22} viewBox='0 0 24 24' fill='none'>
-        <Circle cx={12} cy={12} r={3} fill='#0F172A' />
+        <Circle cx={12} cy={12} r={3} fill={COLOURS.text} />
         <Circle
           cx={12}
           cy={12}
           r={7}
-          stroke='#0F172A'
+          stroke={COLOURS.text}
           strokeWidth={2}
           fill='none'
         />
         <Path
           d='M12 2v3M12 19v3M2 12h3M19 12h3'
-          stroke='#0F172A'
+          stroke={COLOURS.text}
           strokeWidth={2}
           strokeLinecap='round'
         />

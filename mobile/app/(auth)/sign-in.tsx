@@ -15,12 +15,12 @@ export default function SignInScreen() {
     setIsLoading(true)
     setError("")
     try {
+      const redirectUrl = AuthSession.makeRedirectUri({
+        path: "callback",
+      })
       const { createdSessionId, setActive } = await startSSOFlow({
         strategy: "oauth_custom_strava" as never,
-        redirectUrl: AuthSession.makeRedirectUri({
-          scheme: "fellcounter",
-          path: "callback",
-        }),
+        redirectUrl,
       })
       if (createdSessionId && setActive) {
         await setActive({ session: createdSessionId })

@@ -31,7 +31,7 @@ export default function TerrainMap({
         zoomEnabled={false}
         rotateEnabled={false}
         pitchEnabled={false}
-        initialRegion={{
+        region={{
           latitude: latitude,
           longitude: longitude,
           latitudeDelta: latitudeDelta,
