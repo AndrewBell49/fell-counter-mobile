@@ -56,9 +56,6 @@ export async function updateActivitiesFull(user: User, dormantUser: boolean) {
 
     // Mark finished now so the client can start pulling activities & bags immediately
     activeJobs.set(user.clerk_id, { status: "completed" })
-
-    // Fire-and-forget description updates in the background
-    void runDescriptionUpdateInBackground(user)
   } catch (err) {
     console.log(getError(err).message)
     activeJobs.set(user.clerk_id, { status: "failed" })
@@ -72,8 +69,6 @@ export async function updateActivitiesQuick(user: User) {
     await updateUser(user.id, { last_update_request: new Date() })
 
     activeJobs.set(user.clerk_id, { status: "completed" })
-
-    void runDescriptionUpdateInBackground(user)
   } catch (err) {
     console.log(getError(err).message)
     activeJobs.set(user.clerk_id, { status: "failed" })
