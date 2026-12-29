@@ -13,4 +13,12 @@ async function update() {
   process.exit(0)
 }
 
-await update()
+update()
+  .then(() => {
+    console.log("Update complete")
+    process.exit(0)
+  })
+  .catch((err) => {
+    console.error("Update failed:", err)
+    process.exit(1)
+  })

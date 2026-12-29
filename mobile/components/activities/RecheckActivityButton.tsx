@@ -6,7 +6,8 @@ import { ApiError } from "@/services/errors/apiError"
 import { SERVER_URL } from "@/services/strava/constants"
 import { router } from "expo-router"
 import { useState } from "react"
-import { Alert, StyleSheet, View } from "react-native"
+import { StyleSheet, View } from "react-native"
+import { showError } from "../utils/Alert"
 
 interface ManualBagButtonProps {
   activityId?: number | string
@@ -39,9 +40,10 @@ export default function RecheckActivityButton({
       await updateDatabaseData(true)
       onRecheck()
     } catch (error) {
-      const message =
-        "Something went wrong while rechecking the activity. Please try again later"
-      Alert.alert("Recheck failed", message, [{ text: "OK" }])
+      showError(
+        "Something went wrong while rechecking the activity. Please try again later",
+        "Recheck failed",
+      )
     }
   }
 

@@ -8,7 +8,8 @@ import {
 } from "@/services/navigation/detailNavigation"
 import { Ionicons } from "@expo/vector-icons"
 import React from "react"
-import { Alert, Pressable, StyleSheet, View } from "react-native"
+import { Pressable, StyleSheet, View } from "react-native"
+import { showConfirm } from "../utils/Alert"
 
 function formatDate(dateValue: string | number): string {
   const num = Number(dateValue)
@@ -41,24 +42,13 @@ export default function BagCard({
   }
 
   function confirmRemoveBag(bagId: number) {
-    Alert.alert(
-      "Remove bag",
-      "Do you want to remove this bag?",
-      [
-        {
-          text: "Cancel",
-          style: "cancel",
-        },
-        {
-          text: "Remove",
-          style: "destructive",
-          onPress: () => {
-            removeBag(bagId)
-          },
-        },
-      ],
-      { cancelable: true },
-    )
+    showConfirm({
+      title: "Remove bag",
+      message: "Do you want to remove this bag?",
+      confirmText: "Remove",
+      destructive: true,
+      onConfirm: () => removeBag(bagId),
+    })
   }
 
   return (

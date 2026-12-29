@@ -1,1 +1,2 @@
-export const SERVER_URL = "https://scanner-rust-matriarch.ngrok-free.dev"
+export const SERVER_URL =
+  "https://fell-counter-mobile-production.up.railway.app"

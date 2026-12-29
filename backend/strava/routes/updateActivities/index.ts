@@ -10,7 +10,7 @@ import {
 } from "../../../db/operations/activities/selectActivity"
 import { getError } from "../../../lib/errors/errorMessage"
 import { User } from "../../../db/schema/users"
-import { activeJobs } from "../../../lib/jobs/activeJobs"
+import { activeDescriptionJobs, activeJobs } from "../../../lib/jobs/activeJobs"
 import { updateUser } from "../../../db/operations/users/updateUser"
 import { getAccessTokenFromUser } from "../../identity/tokens"
 import { insertActivity } from "../../../db/operations/activities/insertActivity"
@@ -54,10 +54,11 @@ export async function updateActivitiesFull(user: User, dormantUser: boolean) {
 
     await updateUser(user.id, { first_update: false })
 
-    const activityIds = await getAllActivityIdsForUpdate(user.id)
-    await updateActivityDescription(user, activityIds)
-
+    // Mark finished now so the client can start pulling activities & bags immediately
     activeJobs.set(user.clerk_id, { status: "completed" })
+
+    // Fire-and-forget description updates in the background
+    void runDescriptionUpdateInBackground(user)
   } catch (err) {
     console.log(getError(err).message)
     activeJobs.set(user.clerk_id, { status: "failed" })
@@ -69,10 +70,10 @@ export async function updateActivitiesFull(user: User, dormantUser: boolean) {
 export async function updateActivitiesQuick(user: User) {
   try {
     await updateUser(user.id, { last_update_request: new Date() })
-    const activityIds = await getAllActivityIdsForUpdate(user.id)
-    await updateActivityDescription(user, activityIds)
 
     activeJobs.set(user.clerk_id, { status: "completed" })
+
+    void runDescriptionUpdateInBackground(user)
   } catch (err) {
     console.log(getError(err).message)
     activeJobs.set(user.clerk_id, { status: "failed" })
@@ -81,13 +82,31 @@ export async function updateActivitiesQuick(user: User) {
   }
 }
 
-export async function updateActivityFromWebhook(
+export async function runDescriptionUpdateInBackground(
   user: User,
-  activityId: number,
+  limit?: number,
 ) {
-  const accessToken = await getAccessTokenFromUser(user)
-  const activityDetails = await getActivityDetailsFull(accessToken, activityId)
-  await insertActivity({ ...activityDetails, user_id: user.id, id: activityId })
+  if (activeDescriptionJobs.has(user.clerk_id)) return
+  activeDescriptionJobs.add(user.clerk_id)
 
-  await saveBagsFromActivity(user, activityId, activityDetails.start_date)
+  try {
+    const activityIds = await getAllActivityIdsForUpdate(user.id)
+    const batch = limit ? activityIds.slice(0, limit) : activityIds
+    if (batch.length === 0) {
+      await updateUser(user.id, { data_back_checked: true })
+      return
+    }
+
+    const finishedAll = await updateActivityDescription(user, batch)
+    if (finishedAll && (!limit || activityIds.length <= limit)) {
+      await updateUser(user.id, { data_back_checked: true })
+    }
+  } catch (err) {
+    console.warn(
+      `Background description update failed for ${user.id}:`,
+      getError(err).message,
+    )
+  } finally {
+    activeDescriptionJobs.delete(user.clerk_id)
+  }
 }

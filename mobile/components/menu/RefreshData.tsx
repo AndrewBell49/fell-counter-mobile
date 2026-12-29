@@ -2,7 +2,8 @@ import { COLOURS } from "@/constants/colours"
 import { useUpdateActivitiesContext } from "@/context/UpdateActivitiesContext"
 import { ApiError } from "@/services/errors/apiError"
 import { useState } from "react"
-import { Alert, StyleSheet, View } from "react-native"
+import { StyleSheet, View } from "react-native"
+import { showError } from "../utils/Alert"
 import { Loading } from "../utils/Loading"
 import { Text } from "../utils/Text"
 
@@ -22,9 +23,10 @@ export default function RefreshData() {
       }
     } catch (error) {
       console.log(`Error refreshing data`, error)
-      const message =
-        "Something went wrong while refreshing your data. Please try again later"
-      Alert.alert("Recheck failed", message, [{ text: "OK" }])
+      showError(
+        "Something went wrong while refreshing your data. Please try again later",
+        "Recheck failed",
+      )
     } finally {
       setRefreshing(false)
     }
