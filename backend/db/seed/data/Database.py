@@ -148,3 +148,27 @@ class Database:
             INSERT INTO fell_classifications (fell_id, classification_id) 
             VALUES (?, ?)
         """, links)
+
+    def EnsureIndexes(self):
+        """Creates an index on (latitude, longitude) to speed up spatial queries."""
+        self.cur.execute("""
+            CREATE INDEX IF NOT EXISTS idx_fells_lat_lon
+            ON fells (latitude, longitude)
+        """)
+
+    def GetAllFellCoords(self):
+        """Returns all existing (latitude, longitude) pairs as floats."""
+        rows = self.cur.execute(
+            "SELECT latitude, longitude FROM fells WHERE latitude IS NOT NULL AND longitude IS NOT NULL"
+        ).fetchall()
+        return [(float(lat), float(lon)) for lat, lon in rows]
+
+    def AddFellsBatch(self, rows):
+        """Inserts a batch of (id, name, elevation, latitude, longitude, country, trig, trig_attached) tuples."""
+        if not rows:
+            return
+        self.cur.executemany("""
+            INSERT INTO fells
+            (id, name, elevation, latitude, longitude, country, trig, trig_attached)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, rows)

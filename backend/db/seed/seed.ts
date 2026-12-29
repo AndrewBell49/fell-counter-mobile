@@ -5,6 +5,7 @@ import { getTableName } from "drizzle-orm"
 
 import { db } from ".."
 import { fells } from "../schema/fells"
+import { bags } from "../schema/bags"
 import { trigs } from "../schema/trigs"
 import { fellClassifications } from "../schema/fellClassifications"
 import { classifications } from "../schema/classifications"
@@ -75,7 +76,7 @@ async function seedTable(sqliteTable: SQLiteTable, pgTable: PgTable) {
 
 async function seed() {
   console.log("Resetting database")
-  await reset(db, { fells, trigs, classifications, fellClassifications })
+  await reset(db, { bags, fells, trigs, classifications, fellClassifications })
   console.log("Database reset")
 
   await seedTable(fellsSqlite, fells).catch((err) => {

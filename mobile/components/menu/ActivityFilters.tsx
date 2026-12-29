@@ -15,9 +15,6 @@ interface ActivityChooseProps {
 function ActivityChoose({ sport, include, onToggle }: ActivityChooseProps) {
   return (
     <View style={styles.selectorRow}>
-      <Text style={styles.sportText} numberOfLines={1}>
-        {sport}
-      </Text>
       <SliderDouble<boolean>
         style={styles.slider}
         options={[
@@ -27,6 +24,9 @@ function ActivityChoose({ sport, include, onToggle }: ActivityChooseProps) {
         value={include}
         onChange={onToggle}
       />
+      <Text style={styles.sportText} numberOfLines={1}>
+        {sport}
+      </Text>
     </View>
   )
 }
@@ -64,43 +64,24 @@ export default function ActivityFilters() {
 
   return (
     <Collapsable title='Include these sports in bag stats' defaultOpen={true}>
-      <View style={styles.sportGrid}>
-        <View style={[styles.sportColumn, { paddingRight: 3 }]}>
-          {allSports.map((sport, index) =>
-            index % 2 === 0 ? (
-              <ActivityChoose
-                key={sport.sport}
-                sport={sport.sport}
-                include={sport.include}
-                onToggle={(value) => handleToggleSport(index, value)}
-              />
-            ) : null,
-          )}
-        </View>
-        <View style={[styles.sportColumn, { paddingLeft: 3 }]}>
-          {allSports.map((sport, index) =>
-            index % 2 === 1 ? (
-              <ActivityChoose
-                key={sport.sport}
-                sport={sport.sport}
-                include={sport.include}
-                onToggle={(value) => handleToggleSport(index, value)}
-              />
-            ) : null,
-          )}
-        </View>
+      <View style={[styles.sportColumn, { paddingRight: 3 }]}>
+        {allSports.map((sport, index) => (
+          <ActivityChoose
+            key={sport.sport}
+            sport={sport.sport}
+            include={sport.include}
+            onToggle={(value) => handleToggleSport(index, value)}
+          />
+        ))}
       </View>
     </Collapsable>
   )
 }
 
 const styles = StyleSheet.create({
-  sportGrid: {
-    flexDirection: "row",
-  },
   sportColumn: {
     flexDirection: "column",
-    width: "50%",
+    width: "100%",
   },
   selectorRow: {
     flexDirection: "row",
@@ -108,12 +89,12 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   sportText: {
-    width: "35%",
-    textAlign: "right",
-    paddingRight: 8,
+    width: "55%",
+    textAlign: "left",
+    paddingLeft: 8,
   },
   slider: {
-    width: "65%",
+    width: "45%",
     marginTop: 0,
     alignSelf: "auto",
   },

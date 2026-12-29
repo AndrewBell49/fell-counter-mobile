@@ -5,6 +5,9 @@ import { StyleProp, StyleSheet, View, ViewStyle } from "react-native"
 import MapView, { Marker } from "react-native-maps"
 import { RoutePolyline } from "./RoutePolyline"
 
+const peakIconDark = require("@/assets/images/peak-triangle-dark.png")
+const peakIconLight = require("@/assets/images/peak-triangle-light.png")
+
 export interface PeakCoordinate {
   latitude: number
   longitude: number
@@ -81,7 +84,7 @@ export const MiniRouteMap = ({
 
   // Zoom to fit both polyline and peaks once map loads
   const handleMapReady = () => {
-    if (mapData?.allCoords && mapRef.current) {
+    if (mapData?.allCoords && mapData.allCoords.length > 1 && mapRef.current) {
       mapRef.current.fitToCoordinates(mapData.allCoords, {
         edgePadding: { top: 30, right: 30, bottom: 30, left: 30 },
         animated: false,
@@ -104,25 +107,20 @@ export const MiniRouteMap = ({
         scrollEnabled={false}
         zoomEnabled={false}
         rotateEnabled={false}
-        pitchEnabled={false}
-        cacheEnabled={true}>
+        pitchEnabled={false}>
         <RoutePolyline
           activityId={activityId}
           routeCoords={mapData.routeCoords}
         />
 
         {/* Peak Markers */}
-        {peaks.map((peak) => (
+        {peaks.map((peak, index) => (
           <Marker
-            key={peak.id}
+            key={peak.id ?? `${peak.latitude}-${peak.longitude}-${index}`}
             coordinate={{ latitude: peak.latitude, longitude: peak.longitude }}
-            // Anchor {x: 0.5, y: 1.0} places the triangle tip directly on the coordinate
-            anchor={{ x: 0.5, y: 1.0 }}
-            tracksViewChanges={false} // Performance optimization for static markers
-          >
-            {/* Custom CSS Triangle Peak View */}
-            <View style={styles.peakTriangle} />
-          </Marker>
+            image={THEME === "dark" ? peakIconDark : peakIconLight}
+            anchor={{ x: 0.5, y: 0.5 }} // or y: 1.0 for the flat bottom edge
+          />
         ))}
       </MapView>
     </View>
@@ -138,17 +136,13 @@ const styles = StyleSheet.create({
   map: {
     ...StyleSheet.absoluteFillObject,
   },
-  // CSS Triangle shape
-  peakTriangle: {
-    width: 0,
-    height: 0,
-    backgroundColor: "transparent",
-    borderStyle: "solid",
-    borderLeftWidth: 8,
-    borderRightWidth: 8,
-    borderBottomWidth: 14,
-    borderLeftColor: "transparent",
-    borderRightColor: "transparent",
-    borderBottomColor: COLOURS.graph,
+  peakWrapper: {
+    width: 16,
+    height: 14,
+  },
+  peakIcon: {
+    width: 16,
+    height: 14,
+    tintColor: COLOURS.graph,
   },
 })

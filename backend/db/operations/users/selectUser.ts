@@ -1,5 +1,5 @@
 import { db } from "../.."
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { User, users } from "../../schema/users"
 
 export async function getUserFromClerkId(
@@ -30,6 +30,6 @@ export async function getUsersNeedingDescriptionUpdate(limit = 5) {
   return db
     .select()
     .from(users)
-    .where(eq(users.data_back_checked, false))
+    .where(and(eq(users.data_back_checked, false), eq(users.is_premium, true)))
     .limit(limit)
 }

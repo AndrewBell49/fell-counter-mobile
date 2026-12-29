@@ -21,7 +21,8 @@ export async function updateActivitiesFull(user: User, dormantUser: boolean) {
   try {
     await updateUser(user.id, {
       last_update_request: new Date(),
-      data_back_checked: dormantUser ? false : user.data_back_checked,
+      data_back_checked:
+        dormantUser && user.is_premium ? false : user.data_back_checked,
     })
     const { fullRefresh } = await saveAndGetActivityInfo(user)
 
@@ -82,6 +83,7 @@ export async function runDescriptionUpdateInBackground(
   limit?: number,
 ) {
   if (activeDescriptionJobs.has(user.clerk_id)) return
+  if (!user.is_premium) return
   activeDescriptionJobs.add(user.clerk_id)
 
   try {
@@ -114,7 +116,12 @@ export async function updateActivityFromWebhook(
 
   const activityDetails = await getActivityDetailsFull(accessToken, activityId)
 
-  await insertActivity({ ...activityDetails, user_id: user.id, id: activityId })
+  await insertActivity({
+    ...activityDetails,
+    description: user.is_premium ? activityDetails.description : null,
+    user_id: user.id,
+    id: activityId,
+  })
 
   await saveBagsFromActivity(user, activityId, activityDetails.start_date)
 }

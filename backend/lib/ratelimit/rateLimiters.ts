@@ -29,7 +29,7 @@ export const heavyJobLimiter = rateLimit({
 // 3. Update activity limiting, for Strava API requests
 export const updateActivityJobLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5,
+  max: 20,
   keyGenerator: keyByUser,
   standardHeaders: "draft-8",
   legacyHeaders: false,

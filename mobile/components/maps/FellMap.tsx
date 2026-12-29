@@ -1,4 +1,4 @@
-import { THEME } from "@/constants/colours"
+import { COLOURS, THEME } from "@/constants/colours"
 import { IGetFellLocations } from "@/services/db/types"
 import * as Location from "expo-location"
 import { useFocusEffect, useRouter } from "expo-router"
@@ -10,54 +10,188 @@ import MapView, {
   PROVIDER_GOOGLE,
   Region,
 } from "react-native-maps"
-import Supercluster from "supercluster"
-import { ClusterMarker } from "./ClusterMarker"
-import { FellCallout } from "./FellCallout"
+import {
+  ClusterIconRenderer,
+  ClusterIconSpec,
+  getClusterIconKey,
+  MAX_CLUSTER_SIZE,
+  MIN_CLUSTER_SIZE,
+  useClusterIcons,
+} from "./ClusterMarker"
 import { LocationButton } from "./LocationButton"
 
 interface FellMapProps {
   data: IGetFellLocations[]
 }
 
-type BBox = [number, number, number, number]
-
-type IndividualFellProps = {
-  cluster: false
-  fellId: string | number
-  fell: IGetFellLocations
-}
-
-type ClusterAggregatedProps = {
+interface FellCluster {
+  id: string
+  latitude: number
+  longitude: number
+  fells: IGetFellLocations[]
   baggedCount: number
+  isCluster: boolean
 }
 
-type ClusterProps = {
-  cluster: true
-  point_count: number
-  cluster_id: number
-  baggedCount: number
+const DEFAULT_REGION: Region = {
+  latitude: 54.45,
+  longitude: -3.1,
+  latitudeDelta: 0.35,
+  longitudeDelta: 0.35,
 }
 
-type MapFeatureProps = IndividualFellProps | ClusterProps
+const CELLS_ACROSS = 4
 
-function getRelativeClusterSize(
-  count: number,
-  minCount: number,
-  maxCount: number,
+function lngToMercatorX(lng: number): number {
+  return (lng + 180) / 360
+}
+
+function latToMercatorY(lat: number): number {
+  const clamped = Math.max(-85.05112878, Math.min(85.05112878, lat))
+  const rad = (clamped * Math.PI) / 180
+  return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2
+}
+
+function getGridZoom(
+  longitudeDelta: number,
+  cellsAcross = CELLS_ACROSS,
+  previousZoom?: number,
 ): number {
-  const MIN_SIZE = 38
-  const MAX_SIZE = 58
+  const safeDelta = Math.max(longitudeDelta, 0.0001)
+  const rawZoom = Math.max(
+    1,
+    Math.min(18, Math.log2((cellsAcross * 360) / safeDelta)),
+  )
 
-  if (minCount === maxCount) {
-    return 44
+  // Hysteresis prevents flipping back and forth if resting right between zoom steps
+  if (previousZoom !== undefined && Math.abs(rawZoom - previousZoom) < 0.65) {
+    return previousZoom
   }
 
-  const scale = (count - minCount) / (maxCount - minCount)
-  return Math.round(MIN_SIZE + scale * (MAX_SIZE - MIN_SIZE))
+  return Math.round(rawZoom)
 }
 
-function getZoomLevel(longitudeDelta: number): number {
-  return Math.round(Math.log2(360 / (longitudeDelta || 1)))
+function getClusterSize(count: number): number {
+  const MAX_SCALE_COUNT = 100
+  const safeCount = Math.max(2, count)
+  const scale = Math.min(
+    1,
+    Math.log(safeCount / 2) / Math.log(MAX_SCALE_COUNT / 2),
+  )
+  return Math.round(
+    MIN_CLUSTER_SIZE + scale * (MAX_CLUSTER_SIZE - MIN_CLUSTER_SIZE),
+  )
+}
+
+function getBounds(fells: IGetFellLocations[]) {
+  let minLat = fells[0].latitude
+  let maxLat = fells[0].latitude
+  let minLng = fells[0].longitude
+  let maxLng = fells[0].longitude
+
+  for (const f of fells) {
+    if (f.latitude < minLat) minLat = f.latitude
+    if (f.latitude > maxLat) maxLat = f.latitude
+    if (f.longitude < minLng) minLng = f.longitude
+    if (f.longitude > maxLng) maxLng = f.longitude
+  }
+
+  return { minLat, maxLat, minLng, maxLng }
+}
+
+function clusterByGrid(
+  fells: IGetFellLocations[],
+  region: Region,
+  zoom: number,
+  individualZoomDelta = 0.03,
+): FellCluster[] {
+  if (fells.length === 0) return []
+
+  const rawMinLat = region.latitude - region.latitudeDelta / 2
+  const rawMaxLat = region.latitude + region.latitudeDelta / 2
+  const rawMinLng = region.longitude - region.longitudeDelta / 2
+  const rawMaxLng = region.longitude + region.longitudeDelta / 2
+
+  if (region.longitudeDelta <= individualZoomDelta) {
+    const latPad = region.latitudeDelta * 0.2
+    const lngPad = region.longitudeDelta * 0.2
+
+    return fells
+      .filter(
+        (f) =>
+          f.latitude >= rawMinLat - latPad &&
+          f.latitude <= rawMaxLat + latPad &&
+          f.longitude >= rawMinLng - lngPad &&
+          f.longitude <= rawMaxLng + lngPad,
+      )
+      .slice(0, 100)
+      .map((fell) => ({
+        id: `fell-${fell.id}`,
+        latitude: fell.latitude,
+        longitude: fell.longitude,
+        fells: [fell],
+        baggedCount: fell.bagDates && fell.bagDates.length > 0 ? 1 : 0,
+        isCluster: false,
+      }))
+  }
+
+  const cells = Math.pow(2, zoom)
+  const wrapsWorld =
+    region.longitudeDelta >= 180 || rawMinLng < -180 || rawMaxLng > 180
+
+  // Note: Mercator Y increases going south, so rawMaxLat gives minRow
+  const minRow = Math.floor(latToMercatorY(rawMaxLat) * cells) - 1
+  const maxRow = Math.floor(latToMercatorY(rawMinLat) * cells) + 1
+  const minCol = Math.floor(lngToMercatorX(rawMinLng) * cells) - 1
+  const maxCol = Math.floor(lngToMercatorX(rawMaxLng) * cells) + 1
+
+  const buckets = new Map<string, IGetFellLocations[]>()
+
+  for (const fell of fells) {
+    const row = Math.max(
+      0,
+      Math.min(cells - 1, Math.floor(latToMercatorY(fell.latitude) * cells)),
+    )
+    const col = Math.max(
+      0,
+      Math.min(cells - 1, Math.floor(lngToMercatorX(fell.longitude) * cells)),
+    )
+
+    if (row < minRow || row > maxRow) continue
+    if (!wrapsWorld && (col < minCol || col > maxCol)) continue
+
+    const key = `z${zoom}-${row}-${col}`
+    const existing = buckets.get(key)
+    if (existing) {
+      existing.push(fell)
+    } else {
+      buckets.set(key, [fell])
+    }
+  }
+
+  const clusters: FellCluster[] = []
+  buckets.forEach((group, key) => {
+    let latSum = 0
+    let lngSum = 0
+    let baggedCount = 0
+
+    for (const f of group) {
+      latSum += f.latitude
+      lngSum += f.longitude
+      if (f.bagDates && f.bagDates.length > 0) baggedCount++
+    }
+
+    clusters.push({
+      id: group.length === 1 ? `fell-${group[0].id}` : key,
+      latitude: latSum / group.length,
+      longitude: lngSum / group.length,
+      fells: group,
+      baggedCount,
+      isCluster: group.length > 1,
+    })
+  })
+
+  return clusters
 }
 
 export function FellMap({ data }: FellMapProps) {
@@ -66,13 +200,59 @@ export function FellMap({ data }: FellMapProps) {
   const [isMapReady, setIsMapReady] = useState(false)
   const [isLocating, setIsLocating] = useState(false)
 
-  // Track marker instances and currently open fell ID
   const markerRefs = useRef<Record<string | number, MapMarker | null>>({})
   const [selectedFellId, setSelectedFellId] = useState<string | number | null>(
     null,
   )
 
-  // Re-open callout when navigating back to map screen
+  const validData = useMemo(
+    () =>
+      data.filter(
+        (f) =>
+          Number.isFinite(f.latitude) &&
+          Number.isFinite(f.longitude) &&
+          Math.abs(f.latitude) <= 90 &&
+          Math.abs(f.longitude) <= 180,
+      ),
+    [data],
+  )
+
+  const dataBounds = useMemo(
+    () => (validData.length > 0 ? getBounds(validData) : null),
+    [validData],
+  )
+
+  const targetRegion: Region = useMemo(() => {
+    if (!dataBounds) return DEFAULT_REGION
+
+    return {
+      latitude: (dataBounds.minLat + dataBounds.maxLat) / 2,
+      longitude: (dataBounds.minLng + dataBounds.maxLng) / 2,
+      latitudeDelta: Math.max(
+        0.15,
+        (dataBounds.maxLat - dataBounds.minLat) * 1.3,
+      ),
+      longitudeDelta: Math.max(
+        0.15,
+        (dataBounds.maxLng - dataBounds.minLng) * 1.3,
+      ),
+    }
+  }, [dataBounds])
+
+  const [region, setRegion] = useState<Region>(targetRegion)
+  const [gridZoom, setGridZoom] = useState(() =>
+    getGridZoom(targetRegion.longitudeDelta),
+  )
+
+  // Reset selection and sync clustering region/zoom when classification data changes
+  useEffect(() => {
+    setSelectedFellId(null)
+    markerRefs.current = {}
+    setRegion(targetRegion)
+    setGridZoom(getGridZoom(targetRegion.longitudeDelta))
+  }, [validData, targetRegion])
+
+  // Re-open callout when navigating back from a fell detail screen
   useFocusEffect(
     useCallback(() => {
       if (selectedFellId && markerRefs.current[selectedFellId]) {
@@ -85,60 +265,63 @@ export function FellMap({ data }: FellMapProps) {
     }, [selectedFellId]),
   )
 
-  const initialRegion: Region = useMemo(() => {
-    if (data && data.length > 0) {
-      let minLat = data[0].latitude
-      let maxLat = data[0].latitude
-      let minLng = data[0].longitude
-      let maxLng = data[0].longitude
+  // Fit map camera to the newly loaded classification
+  useEffect(() => {
+    if (!isMapReady || !mapRef.current || validData.length === 0 || !dataBounds)
+      return
 
-      data.forEach((f) => {
-        if (f.latitude < minLat) minLat = f.latitude
-        if (f.latitude > maxLat) maxLat = f.latitude
-        if (f.longitude < minLng) minLng = f.longitude
-        if (f.longitude > maxLng) maxLng = f.longitude
-      })
-
-      return {
-        latitude: (minLat + maxLat) / 2,
-        longitude: (minLng + maxLng) / 2,
-        latitudeDelta: Math.max(0.15, (maxLat - minLat) * 1.3),
-        longitudeDelta: Math.max(0.15, (maxLng - minLng) * 1.3),
-      }
-    }
-    return {
-      latitude: 54.45,
-      longitude: -3.1,
-      latitudeDelta: 0.35,
-      longitudeDelta: 0.35,
-    }
-  }, [data])
-
-  const [region, setRegion] = useState<Region>(initialRegion)
-  const [tracksViewChanges, setTracksViewChanges] = useState(true)
-  const trackingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const fitMapToBounds = useCallback(() => {
-    if (data && data.length > 0 && mapRef.current && isMapReady) {
-      mapRef.current.fitToCoordinates(
-        data.map((f) => ({ latitude: f.latitude, longitude: f.longitude })),
+    if (validData.length === 1) {
+      mapRef.current.animateToRegion(
         {
-          edgePadding: { top: 140, right: 50, bottom: 50, left: 50 },
-          animated: true,
+          latitude: validData[0].latitude,
+          longitude: validData[0].longitude,
+          latitudeDelta: 0.05,
+          longitudeDelta: 0.05,
         },
+        400,
       )
+      return
     }
-  }, [data, isMapReady])
 
-  useEffect(() => {
-    fitMapToBounds()
-  }, [fitMapToBounds])
+    mapRef.current.fitToCoordinates(
+      [
+        { latitude: dataBounds.minLat, longitude: dataBounds.minLng },
+        { latitude: dataBounds.maxLat, longitude: dataBounds.maxLng },
+      ],
+      {
+        edgePadding: { top: 140, right: 50, bottom: 50, left: 50 },
+        animated: true,
+      },
+    )
+  }, [validData, dataBounds, isMapReady])
 
-  useEffect(() => {
-    return () => {
-      if (trackingTimeout.current) clearTimeout(trackingTimeout.current)
-    }
-  }, [])
+  const { clusters, clusterSpecs } = useMemo(() => {
+    const grouped = clusterByGrid(validData, region, gridZoom, 0.03)
+    const specs: ClusterIconSpec[] = []
+
+    const enriched = grouped.map((item) => {
+      if (!item.isCluster) return { ...item, iconKey: "" }
+
+      const size = getClusterSize(item.fells.length)
+      const iconKey = getClusterIconKey(
+        item.fells.length,
+        item.baggedCount,
+        size,
+      )
+      specs.push({
+        key: iconKey,
+        count: item.fells.length,
+        baggedCount: item.baggedCount,
+        size,
+      })
+      return { ...item, iconKey }
+    })
+
+    return { clusters: enriched, clusterSpecs: specs }
+  }, [validData, region, gridZoom])
+
+  const { iconUris, pendingSpecs, handleIconReady, handleIconError } =
+    useClusterIcons(clusterSpecs)
 
   const handleCenterUserLocation = async () => {
     if (isLocating) return
@@ -171,144 +354,94 @@ export function FellMap({ data }: FellMapProps) {
     }
   }
 
-  const points = useMemo(() => {
-    return data.map((fell) => ({
-      type: "Feature" as const,
-      properties: {
-        cluster: false,
-        fellId: fell.id,
-        fell,
-      } as IndividualFellProps,
-      geometry: {
-        type: "Point" as const,
-        coordinates: [fell.longitude, fell.latitude],
-      },
-    }))
-  }, [data])
-
-  const index = useMemo(() => {
-    const sc = new Supercluster<IndividualFellProps, ClusterAggregatedProps>({
-      radius: 70,
-      maxZoom: 15,
-      map: (props) => ({
-        baggedCount:
-          props.fell?.bagDates && props.fell.bagDates.length > 0 ? 1 : 0,
-      }),
-      reduce: (accumulated, props) => {
-        accumulated.baggedCount += props.baggedCount
-      },
-    })
-    sc.load(points)
-    return sc
-  }, [points])
-
-  const zoom = getZoomLevel(region.longitudeDelta)
-  const bbox: BBox = [
-    region.longitude - region.longitudeDelta / 2,
-    region.latitude - region.latitudeDelta / 2,
-    region.longitude + region.longitudeDelta / 2,
-    region.latitude + region.latitudeDelta / 2,
-  ]
-
-  const { visibleClusters, minClusterCount, maxClusterCount } = useMemo(() => {
-    const clusters = index.getClusters(bbox, zoom)
-    let min = Infinity
-    let max = -Infinity
-
-    clusters.forEach((item) => {
-      if (item.properties.cluster) {
-        const count = item.properties.point_count
-        if (count < min) min = count
-        if (count > max) max = count
-      }
-    })
-
-    return {
-      visibleClusters: clusters,
-      minClusterCount: min === Infinity ? 1 : min,
-      maxClusterCount: max === -Infinity ? 1 : max,
-    }
-  }, [index, bbox, zoom])
-
-  const handleRegionChangeComplete = (newRegion: Region) => {
-    setTracksViewChanges(true)
+  const handleRegionChangeComplete = useCallback((newRegion: Region) => {
     setRegion(newRegion)
+    setGridZoom((prev) =>
+      getGridZoom(newRegion.longitudeDelta, CELLS_ACROSS, prev),
+    )
+  }, [])
 
-    if (trackingTimeout.current) clearTimeout(trackingTimeout.current)
+  const handleClusterPress = useCallback(
+    (clusterFells: IGetFellLocations[]) => {
+      if (clusterFells.length === 0 || !mapRef.current) return
 
-    trackingTimeout.current = setTimeout(() => {
-      setTracksViewChanges(false)
-    }, 350)
-  }
+      const { minLat, maxLat, minLng, maxLng } = getBounds(clusterFells)
 
-  const handleClusterPress = (clusterId: number) => {
-    const leaves = index.getLeaves(clusterId, Infinity)
-    const coordinates = leaves.map((leaf) => ({
-      latitude: leaf.geometry.coordinates[1],
-      longitude: leaf.geometry.coordinates[0],
-    }))
-
-    mapRef.current?.fitToCoordinates(coordinates, {
-      edgePadding: { top: 120, right: 60, bottom: 60, left: 60 },
-      animated: true,
-    })
-  }
+      mapRef.current.fitToCoordinates(
+        [
+          { latitude: minLat, longitude: minLng },
+          { latitude: maxLat, longitude: maxLng },
+        ],
+        {
+          edgePadding: { top: 120, right: 60, bottom: 60, left: 60 },
+          animated: true,
+        },
+      )
+    },
+    [],
+  )
 
   return (
     <View style={styles.container}>
+      {/* Hidden on-screen SVG render layer covered by the shield & MapView */}
+      <ClusterIconRenderer
+        specs={pendingSpecs}
+        onReady={handleIconReady}
+        onError={handleIconError}
+      />
+      <View style={styles.captureShield} pointerEvents='none' />
+
       <MapView
         ref={mapRef}
         provider={PROVIDER_GOOGLE}
         mapType='terrain'
         style={styles.map}
         userInterfaceStyle={THEME}
-        initialRegion={initialRegion}
+        initialRegion={targetRegion}
         showsUserLocation={true}
         showsMyLocationButton={false}
         onMapReady={() => setIsMapReady(true)}
         onRegionChangeComplete={handleRegionChangeComplete}>
-        {visibleClusters.map((item) => {
-          const [longitude, latitude] = item.geometry.coordinates
-          const properties = item.properties as MapFeatureProps
-
-          if (properties.cluster) {
-            const baggedCount = properties.baggedCount || 0
-            const pointCount = properties.point_count || 1
-
-            const clusterSize = getRelativeClusterSize(
-              pointCount,
-              minClusterCount,
-              maxClusterCount,
-            )
-            const clusterKey = `cluster-${item.id}-${longitude.toFixed(4)}-${latitude.toFixed(4)}-${pointCount}-${baggedCount}-${clusterSize}`
+        {clusters.map((item) => {
+          if (item.isCluster) {
+            const iconUri = iconUris[item.iconKey]
+            if (!iconUri) return null
 
             return (
               <Marker
-                key={clusterKey}
-                coordinate={{ latitude, longitude }}
-                tracksViewChanges={tracksViewChanges}
-                onPress={() => handleClusterPress(properties.cluster_id)}>
-                <ClusterMarker
-                  count={pointCount}
-                  baggedCount={baggedCount}
-                  size={clusterSize}
-                />
-              </Marker>
+                key={`${item.id}-${item.iconKey}`}
+                coordinate={{
+                  latitude: item.latitude,
+                  longitude: item.longitude,
+                }}
+                anchor={{ x: 0.5, y: 0.5 }}
+                image={{ uri: iconUri }}
+                tracksViewChanges={false}
+                onPress={() => handleClusterPress(item.fells)}
+              />
             )
           }
 
-          const { fell } = properties
-          const isClimbed = Boolean(fell.bagDates && fell.bagDates.length > 0)
+          const fell = item.fells[0]
+          const isClimbed = item.baggedCount > 0
 
           return (
             <Marker
-              key={`fell-${fell.id}`}
+              key={item.id}
               ref={(ref) => {
-                markerRefs.current[fell.id] = ref
+                if (ref) {
+                  markerRefs.current[fell.id] = ref
+                } else {
+                  delete markerRefs.current[fell.id]
+                }
               }}
-              coordinate={{ latitude, longitude }}
+              coordinate={{
+                latitude: fell.latitude,
+                longitude: fell.longitude,
+              }}
               pinColor={isClimbed ? "green" : "red"}
-              tracksViewChanges={tracksViewChanges}
+              title={fell.name}
+              description={`${fell.elevation}m`}
               onPress={() => setSelectedFellId(fell.id)}
               onDeselect={() => setSelectedFellId(null)}
               onCalloutPress={() => {
@@ -317,9 +450,8 @@ export function FellMap({ data }: FellMapProps) {
                   pathname: "/fells/[id]",
                   params: { id: String(fell.id) },
                 })
-              }}>
-              <FellCallout fell={fell} />
-            </Marker>
+              }}
+            />
           )
         })}
       </MapView>
@@ -338,5 +470,9 @@ const styles = StyleSheet.create({
   },
   map: {
     ...StyleSheet.absoluteFillObject,
+  },
+  captureShield: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: COLOURS.background,
   },
 })
