@@ -45,5 +45,5 @@ function getMaxMinText(
     }
   }
 
-  return ` (range: ${min}m - ${max}m)`
+  return ` (range: ${Math.round(min)}m - ${Math.round(max)}m)`
 }

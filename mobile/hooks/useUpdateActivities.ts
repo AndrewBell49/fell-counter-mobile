@@ -34,6 +34,12 @@ export function useUpdateActivities() {
     setStatus("ready")
   }, [])
 
+  async function deleteDatabase() {
+    if (!database) return false
+    await dropTablesAndSetup(database.db)
+    return true
+  }
+
   async function resetDatabase() {
     if (!database) return
     try {
@@ -235,6 +241,9 @@ export function useUpdateActivities() {
       isReady: true,
       isFirstUpdate: false,
       isDormant: false,
+      deleteDatabase: async () => {
+        return true
+      },
       resetDatabase: async () => {
         return true
       },
@@ -250,6 +259,7 @@ export function useUpdateActivities() {
     isReady,
     isFirstUpdate,
     isDormant,
+    deleteDatabase,
     resetDatabase,
   }
 }

@@ -10,11 +10,10 @@ import { haversineDistance } from "../../../lib/geo/distance"
 import { getActiveBagsForActivity } from "../../../db/operations/bags/selectBag"
 import { deactivateBags } from "../../../db/operations/bags/updateBag"
 import { makeRequest } from "../../requests/retryRequest"
+import { ENV } from "../../../lib/env"
 
 const CHECK_N_POINTS = 10
 const CHECK_N_SECONDS = 8
-const DISTANCE_TO_COUNT = 40
-const DISTANCE_TO_EXIT = 300
 
 type FellBagState = {
   bagCount: number
@@ -102,22 +101,22 @@ export async function saveBagsFromActivity(
     const { minLatitude } = getMaxMinLatLon(
       rawMinLat,
       rawMinLon,
-      DISTANCE_TO_COUNT,
+      ENV.distanceToCount,
     )
     const { maxLatitude } = getMaxMinLatLon(
       rawMaxLat,
       rawMaxLon,
-      DISTANCE_TO_COUNT,
+      ENV.distanceToCount,
     )
     const { minLongitude } = getMaxMinLatLon(
       extremeLat,
       rawMinLon,
-      DISTANCE_TO_COUNT,
+      ENV.distanceToCount,
     )
     const { maxLongitude } = getMaxMinLatLon(
       extremeLat,
       rawMaxLon,
-      DISTANCE_TO_COUNT,
+      ENV.distanceToCount,
     )
 
     activityFells = await getFellsInRange({
@@ -131,7 +130,7 @@ export async function saveBagsFromActivity(
   // Process points sequentially to track exit state over time
   for (const { lat, lon, time } of sampledPoints) {
     const { minLatitude, maxLatitude, minLongitude, maxLongitude } =
-      getMaxMinLatLon(lat, lon, DISTANCE_TO_COUNT)
+      getMaxMinLatLon(lat, lon, ENV.distanceToCount)
 
     const pointFells = activityFells.filter(
       (fell) =>
@@ -150,7 +149,7 @@ export async function saveBagsFromActivity(
           state.summitLat,
           state.summitLon,
         )
-        if (distFromSummit >= DISTANCE_TO_EXIT) {
+        if (distFromSummit >= ENV.distanceToExit) {
           state.hasExited = true
         }
       }

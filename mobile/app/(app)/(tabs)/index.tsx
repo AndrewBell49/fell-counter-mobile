@@ -1,6 +1,7 @@
 import { OfflineModeIndicator } from "@/components/OfflineModeIndicator"
 import { Divider } from "@/components/utils/Divider"
 import { Text } from "@/components/utils/Text"
+import { BaggingActivities } from "@/components/visuals/BaggingActivities"
 import { BagsOverTime } from "@/components/visuals/BagsOverTime"
 import { CountryPie } from "@/components/visuals/CountryPie"
 import { FellHeightBoxPlot } from "@/components/visuals/FellHeightBoxPlot"
@@ -55,6 +56,8 @@ export default function BagsScreen() {
         <PopularFells />
         <Divider />
         <HighFells />
+        <Divider />
+        <BaggingActivities />
         <Divider />
         <FellHeightBoxPlot />
       </View>

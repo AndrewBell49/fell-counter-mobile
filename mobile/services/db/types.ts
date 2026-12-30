@@ -168,3 +168,13 @@ export interface IGetAllSportsAndExclude {
   sport: string
   include: boolean
 }
+
+export interface IGetBaggingActivities {
+  id: number
+  name: string
+  sport: string | null
+  distance: number | null
+  elevation: number | null
+  bags: number
+  date: number
+}

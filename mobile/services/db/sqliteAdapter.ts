@@ -57,6 +57,7 @@ import { getActivityDistanceInDateOrder } from "./sqlite/visuals/getActivityDist
 import { getActivityInfo } from "./sqlite/visuals/getActivityInfo"
 import { getAllClassifications } from "./sqlite/visuals/getAllClassifications"
 import { getBagCount } from "./sqlite/visuals/getBagCount"
+import { getBaggingActivities } from "./sqlite/visuals/getBaggingActivities"
 import { getBagHeightBoxPlot } from "./sqlite/visuals/getBagHeightBoxPlot"
 import { getBagLocationsByClassification } from "./sqlite/visuals/getBagLocationsByClassification"
 import { getBagsByCountry } from "./sqlite/visuals/getBagsByCountry"
@@ -72,6 +73,7 @@ import type {
   IGetActivityInfo,
   IGetAllSportsAndExclude,
   IGetBagCount,
+  IGetBaggingActivities,
   IGetBagHeightBoxPlot,
   IGetBagsInDateOrder,
   IGetCountryBag,
@@ -162,6 +164,9 @@ export class SQLiteAdapter implements DatabaseAdapter {
   }
   getHighFells(count: number): Promise<IGetHighFells[]> {
     return getHighFells(this.db, count)
+  }
+  getBaggingActivities(count: number): Promise<IGetBaggingActivities[]> {
+    return getBaggingActivities(this.db, count)
   }
 
   // Sport Visuals
