@@ -12,6 +12,7 @@ const AnimatedText = Animated.createAnimatedComponent(Text)
 interface Props {
   data: IGetBagHeightBoxPlot | null
   title: string
+  decimalPlaces?: number
   includeOutliers?: boolean
   onIncludeOutliersChange?: (value: boolean) => void
 }
@@ -24,9 +25,15 @@ const MAX_LABEL_RIGHT_SHIFT = 6
 
 type LabelKey = "min" | "q1" | "median" | "q3" | "max"
 
+function roundTo(value: number, decimalPlaces: number): number {
+  const factor = Math.pow(10, decimalPlaces)
+  return Math.round((value + Number.EPSILON) * factor) / factor
+}
+
 export function BoxPlot({
   data,
   title,
+  decimalPlaces = 0,
   includeOutliers = false,
   onIncludeOutliersChange,
 }: Props) {
@@ -59,31 +66,40 @@ export function BoxPlot({
     )
   }
 
+  // Round core stats to decimalPlaces
+  const q1 = roundTo(data.q1, decimalPlaces)
+  const median = roundTo(data.median, decimalPlaces)
+  const q3 = roundTo(data.q3, decimalPlaces)
+
   // Range 0: Exclude outliers
-  const min0 = data.min
-  const max0 = data.max
+  const min0 = roundTo(data.min, decimalPlaces)
+  const max0 = roundTo(data.max, decimalPlaces)
   const range0 = max0 - min0 || 1
 
   // Range 1: Include outliers
-  const min1 =
+  const min1 = roundTo(
     data.outliersMin && data.outliersMin.length > 0
       ? Math.min(...data.outliersMin, data.min)
-      : data.min
-  const max1 =
+      : data.min,
+    decimalPlaces,
+  )
+  const max1 = roundTo(
     data.outliersMax && data.outliersMax.length > 0
       ? Math.max(...data.outliersMax, data.max)
-      : data.max
+      : data.max,
+    decimalPlaces,
+  )
   const range1 = max1 - min1 || 1
 
   // Positions for Mode 0 (Exclude)
-  const xQ1_0 = width * ((data.q1 - min0) / range0)
-  const xMedian_0 = width * ((data.median - min0) / range0)
-  const xQ3_0 = width * ((data.q3 - min0) / range0)
+  const xQ1_0 = width * ((q1 - min0) / range0)
+  const xMedian_0 = width * ((median - min0) / range0)
+  const xQ3_0 = width * ((q3 - min0) / range0)
 
   // Positions for Mode 1 (Include)
-  const xQ1_1 = width * ((data.q1 - min1) / range1)
-  const xMedian_1 = width * ((data.median - min1) / range1)
-  const xQ3_1 = width * ((data.q3 - min1) / range1)
+  const xQ1_1 = width * ((q1 - min1) / range1)
+  const xMedian_1 = width * ((median - min1) / range1)
+  const xQ3_1 = width * ((q3 - min1) / range1)
 
   // Animated positions
   const xMin = 0
@@ -139,9 +155,9 @@ export function BoxPlot({
   const labelKeys: LabelKey[] = ["min", "q1", "median", "q3", "max"]
   const labelValues = [
     includeOutliers ? min1 : min0,
-    data.q1,
-    data.median,
-    data.q3,
+    q1,
+    median,
+    q3,
     includeOutliers ? max1 : max0,
   ]
 
@@ -225,7 +241,7 @@ export function BoxPlot({
                     opacity: measured ? 1 : 0,
                   },
                 ]}>
-                {Math.round(labelValues[i])}m
+                {labelValues[i].toFixed(decimalPlaces)}m
               </AnimatedText>
             )
           })}
