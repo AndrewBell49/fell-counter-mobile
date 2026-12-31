@@ -12,11 +12,17 @@ export interface BagUpdateItem {
 
 export type SyncStatus = "SUCCESS" | "RETRY" | "ERROR"
 
+export interface BagUpdateResult {
+  status: SyncStatus
+  bagMap: Map<number, number>
+  error?: ApiError
+}
+
 export async function sendBagUpdates(
   addBags: BagUpdateItem[],
   removeBagIds: number[],
   request: RequestFn,
-): Promise<{ status: SyncStatus; bagMap: Map<number, number> }> {
+): Promise<BagUpdateResult> {
   try {
     const resp = await request<{
       success: boolean
@@ -25,10 +31,7 @@ export async function sendBagUpdates(
       url: `${SERVER_URL}/strava/update-bags`,
       options: {
         method: "POST",
-        body: JSON.stringify({
-          addBags: addBags,
-          removeBagIds,
-        }),
+        body: JSON.stringify({ addBags, removeBagIds }),
       },
       retries: 1,
     })
@@ -36,22 +39,21 @@ export async function sendBagUpdates(
     return { status: "SUCCESS", bagMap: new Map<number, number>(resp.bag_map) }
   } catch (error) {
     if (error instanceof ApiError) {
-      // Retriable / Temporary issues: Network (0), Timeout (408), Auth (401/403), Not Found (404), Rate Limit (429), Server Error (5xx)
       const isRetriable =
-        error.status === 0 ||
-        error.status === 401 ||
-        error.status === 403 ||
+        error.kind === "offline" ||
+        error.kind === "auth" ||
+        error.kind === "rate_limit" ||
+        error.kind === "server" ||
         error.status === 404 ||
-        error.status === 408 ||
-        error.status === 429 ||
-        error.status >= 500
+        error.status === 408
 
       if (isRetriable) {
-        return { status: "RETRY", bagMap: new Map() }
+        return { status: "RETRY", bagMap: new Map(), error }
       }
+
+      return { status: "ERROR", bagMap: new Map(), error }
     }
 
-    // Unrecoverable validation / client bugs (e.g. 400, 422) -> Safe to discard
     return { status: "ERROR", bagMap: new Map() }
   }
 }

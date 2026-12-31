@@ -10,14 +10,60 @@ import {
 } from "../../../db/operations/activities/selectActivity"
 import { getError } from "../../../lib/errors/errorMessage"
 import { User } from "../../../db/schema/users"
-import { activeDescriptionJobs, activeJobs } from "../../../lib/jobs/activeJobs"
+import {
+  activeDescriptionJobs,
+  ActiveJob,
+  activeJobs,
+  JobFailureReason,
+} from "../../../lib/jobs/activeJobs"
 import { updateUser } from "../../../db/operations/users/updateUser"
 import { getAccessTokenFromUser } from "../../identity/tokens"
 import { insertActivity } from "../../../db/operations/activities/insertActivity"
 
 const BATCH_DOWNLOAD = 10
 
+function buildFailedJob(err: unknown): ActiveJob {
+  const message = getError(err).message
+  const lower = message.toLowerCase()
+  const status =
+    (err as { status?: number; statusCode?: number })?.status ??
+    (err as { statusCode?: number })?.statusCode ??
+    (err as { response?: { status?: number } })?.response?.status
+
+  let reason: JobFailureReason = "unknown"
+  let userMessage = "Couldn't update activities from Strava. Using saved data."
+
+  if (status === 429 || lower.includes("rate limit") || lower.includes("429")) {
+    reason = "strava_rate_limit"
+    userMessage = "Strava rate limit reached. Using saved data for now."
+  } else if (
+    status === 401 ||
+    status === 403 ||
+    lower.includes("unauthorized") ||
+    lower.includes("invalid token") ||
+    lower.includes("revoked")
+  ) {
+    reason = "strava_auth"
+    userMessage = "Your Strava connection needs to be refreshed."
+  }
+
+  return { status: "failed", reason, message: userMessage }
+}
+
+function scheduleJobCleanup(clerkId: string, expectedJob: ActiveJob) {
+  setTimeout(
+    () => {
+      if (activeJobs.get(clerkId) === expectedJob) {
+        activeJobs.delete(clerkId)
+      }
+    },
+    10 * 60 * 1000,
+  )
+}
+
 export async function updateActivitiesFull(user: User, dormantUser: boolean) {
+  let finalJob: ActiveJob | undefined
+
   try {
     await updateUser(user.id, {
       last_update_request: new Date(),
@@ -56,25 +102,37 @@ export async function updateActivitiesFull(user: User, dormantUser: boolean) {
     await updateUser(user.id, { first_update: false })
 
     // Mark finished now so the client can start pulling activities & bags immediately
-    activeJobs.set(user.clerk_id, { status: "completed" })
+    finalJob = { status: "completed" }
+    activeJobs.set(user.clerk_id, finalJob)
   } catch (err) {
-    console.log(getError(err).message)
-    activeJobs.set(user.clerk_id, { status: "failed" })
+    console.error(
+      `updateActivitiesFull failed for ${user.clerk_id}:`,
+      getError(err).message,
+    )
+    finalJob = buildFailedJob(err)
+    activeJobs.set(user.clerk_id, finalJob)
   } finally {
-    setTimeout(() => activeJobs.delete(user.clerk_id), 10 * 60 * 1000)
+    if (finalJob) scheduleJobCleanup(user.clerk_id, finalJob)
   }
 }
 
 export async function updateActivitiesQuick(user: User) {
+  let finalJob: ActiveJob | undefined
+
   try {
     await updateUser(user.id, { last_update_request: new Date() })
 
-    activeJobs.set(user.clerk_id, { status: "completed" })
+    finalJob = { status: "completed" }
+    activeJobs.set(user.clerk_id, finalJob)
   } catch (err) {
-    console.log(getError(err).message)
-    activeJobs.set(user.clerk_id, { status: "failed" })
+    console.error(
+      `updateActivitiesQuick failed for ${user.clerk_id}:`,
+      getError(err).message,
+    )
+    finalJob = buildFailedJob(err)
+    activeJobs.set(user.clerk_id, finalJob)
   } finally {
-    setTimeout(() => activeJobs.delete(user.clerk_id), 10 * 60 * 1000)
+    if (finalJob) scheduleJobCleanup(user.clerk_id, finalJob)
   }
 }
 

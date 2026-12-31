@@ -10,8 +10,8 @@ const getUniqueIdentifier = () => {
 }
 
 const getAppName = () => {
-  if (IS_DEV) return "FellCounter (Dev)"
-  if (IS_PREVIEW) return "FellCounter (Preview)"
+  if (IS_DEV) return "(Dev) FellCounter"
+  if (IS_PREVIEW) return "(Preview) FellCounter"
   return "FellCounter"
 }
 

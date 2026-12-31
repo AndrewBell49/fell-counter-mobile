@@ -17,6 +17,7 @@ export default function TabLayout() {
     status,
     isReady,
     isOffline,
+    offlineReason,
     isDormant,
     isFirstUpdate,
     error,
@@ -68,7 +69,8 @@ export default function TabLayout() {
   }
 
   return (
-    <OfflineModeContext.Provider value={{ isOffline, refresh: trigger }}>
+    <OfflineModeContext.Provider
+      value={{ isOffline, reason: offlineReason, refresh: trigger }}>
       <SafeScreen>
         <View style={styles.tabsContainer}>
           <Tabs

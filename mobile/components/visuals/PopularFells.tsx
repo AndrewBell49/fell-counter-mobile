@@ -79,7 +79,7 @@ export function PopularFells({ style, sliderStyle }: PopularFellsProps) {
     .slice(0, nFells)
     .map(({ fell, rank, isTied }) => (
       <FellCard
-        fellName={fell.name}
+        fellName={`${fell.name} (${fell.country})`}
         fellId={fell.id}
         rank={rank}
         isTied={isTied}

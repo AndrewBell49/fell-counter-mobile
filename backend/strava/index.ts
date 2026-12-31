@@ -40,7 +40,14 @@ router.get("/test", (_, res) => {
 })
 router.get("/update-activities/status", (_, res) => {
   const job = activeJobs.get(res.locals.user.clerk_id)
-  res.json({ status: job?.status ?? "idle" })
+  if (!job) {
+    return res.json({ status: "idle" })
+  }
+  return res.json({
+    status: job.status,
+    ...(job.reason && { reason: job.reason }),
+    ...(job.message && { message: job.message }),
+  })
 })
 
 // Downloading paginated data require higher limits
@@ -89,7 +96,7 @@ router.post("/update-activities", updateActivityJobLimiter, (_, res) => {
     updateActivitiesQuick(res.locals.user)
   }
 })
-router.post("/update-bags", heavyJobLimiter, handleUpdateBags)
+router.post("/update-bags", handleUpdateBags)
 router.get("/user", getUser)
 router.get("/sync-bounds", getSyncBounds)
 router.get("/search-fells", getFellSearch)

@@ -9,7 +9,7 @@ export async function getHighFells(
   requireDb(db)
 
   const rows = await db.getAllAsync<IGetHighFells>(
-    `SELECT fells.id, fells.name, fells.elevation, COUNT(*) as count
+    `SELECT fells.id, fells.name, fells.elevation, COUNT(*) as count, fells.country
      FROM bags
      LEFT JOIN fells
        ON bags.fell_id = fells.id

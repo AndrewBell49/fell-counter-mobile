@@ -1,6 +1,7 @@
 import { ActivitySelect } from "@/components/manualBag/ActivitySelect"
 import { FellSelect } from "@/components/manualBag/FellSelect"
 import { SelectedFellInfo } from "@/components/manualBag/SelectedFellInfo"
+import { showAlert, showError } from "@/components/utils/Alert"
 import { Button } from "@/components/utils/Button"
 import HeaderBar from "@/components/utils/HeaderBar"
 import { Loading } from "@/components/utils/Loading"
@@ -8,6 +9,7 @@ import { Text } from "@/components/utils/Text"
 import { COLOURS } from "@/constants/colours"
 import { useApi } from "@/hooks/useApi"
 import { useDatabase } from "@/hooks/useDatabase"
+import { ApiError } from "@/services/errors/apiError"
 import { ActivityFromSearch, FellFromSearch } from "@/services/strava/search"
 import { Stack, useLocalSearchParams } from "expo-router"
 import React, { useEffect, useState } from "react"
@@ -89,28 +91,68 @@ export default function ManualBagScreen() {
   function resetForm() {
     setSelectedFell(null)
     setSelectedActivity(null)
-    setSelectedBagDate(new Date().getTime())
+    setSelectedBagDate(null)
     setFromActivity(false)
     setStatus("normal")
   }
 
   async function confirmBag() {
-    if (canConfirm && database) {
-      setStatus("loading")
-      try {
-        await database.addBag(
-          {
-            fell_id: selectedFell.id,
-            activity_id: fromActivity ? selectedActivity.id : null,
-            bag_date: fromActivity ? selectedActivity.date : selectedBagDate,
-            manual: true,
-          },
-          request,
-        )
+    if (!canConfirm || !database || !selectedFell) return
+    setStatus("loading")
+
+    try {
+      const { status: syncStatus, error } = await database.addBag(
+        {
+          fell_id: selectedFell.id,
+          activity_id: fromActivity ? selectedActivity!.id : null,
+          bag_date: fromActivity ? selectedActivity!.date : selectedBagDate,
+          manual: true,
+        },
+        request,
+      )
+
+      if (syncStatus === "SUCCESS") {
         resetForm()
-      } catch (error) {
-        setStatus("error")
-        console.error("Failed to add bag:", error)
+        showAlert({
+          title: "Bag Added",
+          message: `${selectedFell.name} has been added to your bags.`,
+          type: "success",
+        })
+        return
+      }
+
+      if (syncStatus === "RETRY") {
+        resetForm()
+        // Skip alert if useApi already fired the session-expired alert
+        if (error?.kind !== "auth") {
+          const message =
+            error?.kind === "rate_limit"
+              ? "Too many requests right now. Your bag is saved locally and will sync automatically later."
+              : error?.kind === "server"
+                ? "The server is temporarily unavailable. Your bag is saved locally and will sync automatically later."
+                : "You appear to be offline. Your bag is saved locally and will sync when you're back online."
+
+          showAlert({ title: "Saved Offline", message, type: "warning" })
+        }
+        return
+      }
+
+      // syncStatus === "ERROR" (rejected by server)
+      setStatus("error")
+      showError(
+        error?.message ?? "Could not save this bag. Please try again.",
+        "Couldn't Add Bag",
+      )
+    } catch (error) {
+      setStatus("error")
+      console.error("Failed to add bag:", error)
+      if (!(error instanceof ApiError && error.kind === "auth")) {
+        showError(
+          error instanceof ApiError
+            ? error.message
+            : "Something went wrong while creating the bag. Please try again.",
+          "Couldn't Add Bag",
+        )
       }
     }
   }

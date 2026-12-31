@@ -1,6 +1,7 @@
 import { RequestFn } from "@/hooks/useApi"
 import * as SQLite from "expo-sqlite"
 import { ActivityFromSearch, FellFromSearch } from "../strava/search"
+import { BagUpdateResult } from "../strava/updateBags"
 import { NewPendingSync } from "./sqlite/pendingSync/insertPendingSync"
 import type {
   Activity,
@@ -100,8 +101,14 @@ export interface DatabaseAdapter {
   getFellInfo(fellId: number): Promise<IGetFellInfo | undefined>
   getActivityInfo(activityId: number): Promise<IGetActivityInfo | undefined>
   updateBagId(currentId: number, newId: number): Promise<void>
-  removeBag(bagId: number, request: RequestFn): Promise<void>
-  addBag(bag: Omit<Bag, "id">, request: RequestFn): Promise<void>
+  removeBag(
+    bagId: number,
+    request: RequestFn,
+  ): Promise<Omit<BagUpdateResult, "bagMap">>
+  addBag(
+    bag: Omit<Bag, "id">,
+    request: RequestFn,
+  ): Promise<Omit<BagUpdateResult, "bagMap">>
 
   // Searching
   searchActivities(search: string): Promise<ActivityFromSearch[]>

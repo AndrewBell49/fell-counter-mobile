@@ -44,6 +44,7 @@ export interface IGetPopularFells {
   name: string
   elevation: number
   count: number
+  country: string
 }
 
 export interface IGetHighFells {
@@ -51,6 +52,7 @@ export interface IGetHighFells {
   name: string
   elevation: number
   count: number
+  country: string
 }
 
 export interface IGetSportCount {
@@ -93,6 +95,7 @@ export interface IGetFellInfo {
   latitude: number
   longitude: number
   trig: boolean
+  country: string
   bags: IBagInfo[]
   classifications: IClassificationInfo[]
   trigs: ITrigInfo[]

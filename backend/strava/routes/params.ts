@@ -67,7 +67,7 @@ export interface BagItem {
   fell_id: number
   activity_id: number | null
   bag_sequence: number
-  bag_date: number
+  bag_date: number | null
 }
 
 export function getBagListFromBody(
@@ -112,9 +112,10 @@ export function getBagListFromBody(
       (bag_sequence > 0 || bag_sequence === -1)
 
     const isDateValid =
-      typeof bag_date === "number" &&
-      Number.isFinite(bag_date) &&
-      !Number.isNaN(new Date(bag_date).getTime())
+      bag_date === null ||
+      (typeof bag_date === "number" &&
+        Number.isFinite(bag_date) &&
+        !Number.isNaN(new Date(bag_date).getTime()))
 
     if (
       !isTempIdValid ||

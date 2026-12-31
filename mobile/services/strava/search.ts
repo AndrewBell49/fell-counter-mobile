@@ -22,18 +22,8 @@ export async function getFellSearchResults(
   request: RequestFn,
 ): Promise<FellFromSearch[]> {
   const data = await request<{ fells: FellFromSearch[] }>({
-    url: `${SERVER_URL}/strava/search-fells?search=${search}`,
-    retries: 2,
+    url: `${SERVER_URL}/strava/search-fells?search=${encodeURIComponent(search)}`,
+    retries: 1,
   })
   return data.fells
-}
-
-export async function getActivitySearchResults(
-  search: string,
-  request: RequestFn,
-): Promise<ActivityFromSearch[]> {
-  const data = await request<{ activities: ActivityFromSearch[] }>({
-    url: `${SERVER_URL}/strava/search-activities?search=${search}`,
-  })
-  return data.activities
 }

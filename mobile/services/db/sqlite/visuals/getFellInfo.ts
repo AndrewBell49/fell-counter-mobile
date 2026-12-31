@@ -16,8 +16,9 @@ export async function getFellInfo(
       latitude: number
       longitude: number
       trig: boolean
+      country: string
     }>(
-      `SELECT name, elevation, latitude, longitude, trig FROM fells WHERE id = ?`,
+      `SELECT name, elevation, latitude, longitude, trig, country FROM fells WHERE id = ?`,
       [fellId],
     ),
 
@@ -78,6 +79,7 @@ export async function getFellInfo(
     latitude: fell.latitude,
     longitude: fell.longitude,
     trig: fell.trig,
+    country: fell.country,
     bags: bagRows.map((row) => ({
       id: row.id,
       date: row.bag_date,

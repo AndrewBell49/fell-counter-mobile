@@ -1,6 +1,7 @@
 ﻿import { RequestFn } from "@/hooks/useApi"
 import { SQLiteDatabase } from "expo-sqlite"
 import { ActivityFromSearch, FellFromSearch } from "../strava/search"
+import { BagUpdateResult } from "../strava/updateBags"
 import { DatabaseAdapter } from "./databaseAdapter"
 import { insertActivities } from "./sqlite/activity/insertActivity"
 import { removeActivities } from "./sqlite/activity/removeActivity"
@@ -228,11 +229,17 @@ export class SQLiteAdapter implements DatabaseAdapter {
   updateBagId(currentId: number, newId: number): Promise<void> {
     return updateBagId(this.db, currentId, newId)
   }
-  async removeBag(bagId: number, request: RequestFn): Promise<void> {
-    await removeBag(this.db, bagId, request)
+  removeBag(
+    bagId: number,
+    request: RequestFn,
+  ): Promise<Omit<BagUpdateResult, "bagMap">> {
+    return removeBag(this.db, bagId, request)
   }
-  async addBag(bag: Omit<Bag, "id">, request: RequestFn): Promise<void> {
-    await addBag(this.db, bag, request)
+  addBag(
+    bag: Omit<Bag, "id">,
+    request: RequestFn,
+  ): Promise<Omit<BagUpdateResult, "bagMap">> {
+    return addBag(this.db, bag, request)
   }
 
   // Searching

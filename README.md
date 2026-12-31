@@ -13,13 +13,14 @@ fell-counter/
 │   │   ├── (auth)/                 Strava sign-in and deep-link callback
 │   │   └── (app)/                  Authenticated tabs and detail screens
 │   ├── hooks/                      API, database, and refresh orchestration
-│   ├── context/                    Session and database providers
+│   ├── context/                    Session, offline-mode, update, and database providers
 │   ├── services/
 │   │   ├── db/                     DatabaseAdapter contract and implementations
 │   │   │   └── sqlite/             Schema, mutations, and local read models
-│   │   ├── strava/                 Server sync and pending-write replay
+│   │   ├── errors/                 ApiError, ApiErrorKind, and network helpers
+│   │   ├── strava/                 Server sync, bag updates, and pending-write replay
 │   │   └── storage/                SecureStore/localStorage wrapper
-│   └── components/                 Screens' reusable UI, maps, and visualisations
+│   └── components/                 Screens' reusable UI, banners, alerts, maps, and visualisations
 └── backend/                        Express API + Drizzle/Postgres data layer
     ├── auth/                       Strava OAuth and encrypted token handling
     ├── strava/                     Authenticated sync and incremental-feed routes
@@ -28,7 +29,7 @@ fell-counter/
     │   ├── schema/                 Drizzle tables and active/inactive views
     │   ├── operations/             Query and mutation functions
     │   └── seed/                   Fell/reference-data seed and maintenance scripts
-    └── lib/                        Environment, geometry, job, and error helpers
+    └── lib/                        Environment, rate limiters, geometry, job, and error helpers
 ```
 
 ## System model
@@ -46,7 +47,7 @@ Server records have `updated_at` and `active` fields. The API uses them to send 
 3. `backend/lib/authMiddleware.ts` verifies the JWT, finds the Clerk user's linked Strava account, and just-in-time creates the local user record using the numeric Strava athlete ID. The DB user is attached to `res.locals.user`.
 4. Strava calls retrieve the active `custom_strava` token from Clerk on demand. No Strava token, custom session, or encryption material is persisted locally.
 
-`mobile/hooks/useApi.ts` is the one request wrapper. It adds Clerk authorization, retries network/5xx failures with backoff, and throws `ApiError` for final errors. Use it for mobile API calls rather than `fetch` directly.
+`mobile/hooks/useApi.ts` is the one request wrapper. It adds Clerk authorization, retries network/5xx failures with exponential backoff (bailing immediately on `4xx`, including `401` and `429`), and throws a typed `ApiError` for final errors. Use it for mobile API calls rather than `fetch` directly.
 
 ### Clerk custom Strava provider setup
 
@@ -54,14 +55,39 @@ In Clerk Dashboard, create a **Custom OAuth 2.0** provider named `strava`. Confi
 
 `mobile/services/strava/constants.ts` currently contains a hard-coded ngrok `SERVER_URL`. Treat this as development configuration that needs changing for another environment; it is not derived from Expo configuration.
 
+## Error handling contract
+
+All client-server errors follow a single contract built on `ApiError` (`mobile/services/errors/apiError.ts`) with a `kind` discriminator:
+
+| `ApiErrorKind` | HTTP Status         | Meaning / User-Facing Behaviour                                                                                         |
+| -------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `offline`      | `0` (network error) | No internet connection                                                                                                  |
+| `auth`         | `401`               | Clerk session expired — `useApi` shows a deduped native `Alert` advising the user to log out and back in if it persists |
+| `rate_limit`   | `429`               | Rate limit reached (uses server JSON `{ error }` message)                                                               |
+| `server`       | `5xx`               | Server or upstream Strava failure                                                                                       |
+| `client`       | `4xx` (incl. `403`) | Request rejected / permission error (does **not** trigger the session-expired alert)                                    |
+| `unknown`      | Other               | Unexpected error                                                                                                        |
+
+### Surface rules
+
+- **App-wide / background sync failures** (`trigger`, `pollStatus`, `sync-bounds`, paginated data loads, Strava rate limits on background updates) fail **silently** to the non-blocking `OfflineModeIndicator` banner. `OfflineModeContext` exposes `{ isOffline, reason, refresh }`, where `reason` is `"offline" | "server_down" | "rate_limited" | null`, so the banner distinguishes between no internet, server unavailability, and rate limiting.
+- **Individual manual actions** (`recheck-activity`, `addBag` / `removeBag`, `resetDatabase`) surface a native `Alert` via `showAlert` / `showError` with descriptive, code-free messages. Callers skip showing an alert when `err.kind === "auth"` because `useApi` already notifies the user (with a cooldown dedupe so parallel `Promise.all` requests never spam duplicate alerts).
+- **Live search** (`BagSearchBar` / `FellSelect`) debounces requests (250 ms) with cancellation, falls back to local SQLite search on any error, and displays a concise inline reason message instead of interrupting typing with an alert.
+
+### Server error conventions
+
+- Express rate limiters return JSON `{ error: "..." }` with `draft-8` `RateLimit` headers.
+- Route handlers that call Strava (e.g., `handleRecheckActivity`) return `404` for unowned/missing activities (never `403` for ownership ambiguity), `429` for Strava rate limits, and `502` (never `401`) for Strava token/connection issues so the client never mistakes a Strava error for an expired Clerk session.
+- `activeJobs` (`backend/lib/jobs/activeJobs.ts`) stores `{ status, reason?, message? }`, where `reason` is `"strava_rate_limit" | "strava_auth" | "unknown"`. `GET /strava/update-activities/status` returns those optional fields so the client maps Strava rate limits to the `rate_limited` banner without stranding the user on the loading screen. Cleanup timers verify the job object reference before deleting so a newer job is never wiped out.
+
 ## Refresh and incremental sync
 
-The authenticated tabs mount `useUpdateActivities` in `mobile/app/(app)/(tabs)/_layout.tsx`, so each app entry follows this sequence:
+The authenticated tabs mount `useUpdateActivities` via `UpdateActivitiesProvider` in `mobile/app/(app)/(tabs)/_layout.tsx`, so each app entry follows this sequence:
 
 1. `trigger()` first replays queued local bag writes with `flushPendingSync`.
 2. It `POST`s `/strava/update-activities`. The API creates an in-memory, per-Clerk-user job and returns `202`; a simultaneous request returns `409`.
-3. The client polls `GET /strava/update-activities/status` every three seconds. If networking fails at either stage, it changes to `ready` in offline mode and displays the existing SQLite data.
-4. When the job reports `completed`, `updateDatabaseData()` fixes one sync window: `(lastUpdated, currentDate)`. It concurrently pages the six feeds below, then applies removals before inserts and only then saves `lastUpdated` in device storage.
+3. The client polls `GET /strava/update-activities/status` every three seconds. If networking fails or the job reports `failed`, it changes to `ready` in fallback mode with the matching `offlineReason` and displays the existing SQLite data.
+4. When the job reports `completed`, `updateDatabaseData()` fixes one sync window: `(lastUpdated, currentDate)`. It concurrently pages the six feeds below, then applies removals before inserts and only then saves `lastUpdated` in device storage. `updateDatabaseData()` returns a `Promise<boolean>` so manual callers (like `RecheckActivityButton`) can alert the user if the post-recheck sync fails, while `TabLayout` continues using the silent banner.
 
 | Feed route                               | Local table            | Scope                                                               |
 | ---------------------------------------- | ---------------------- | ------------------------------------------------------------------- |
@@ -91,7 +117,13 @@ The common end timestamp is important: rows changed after it belong to the next 
 
 The `visuals/` queries are local read models for the charts, activity filtering, map, and detail screens. When adding a new locally-rendered feature, first add a method to the interface, then both adapter implementations, then its SQLite query.
 
-`pending_sync` is an outbox for user-originated bag edits. `SQLiteAdapter.removeBag()` removes the local row immediately, then posts the deletion to `/strava/update-bags`. On retryable failure it records a `REMOVE_BAG` item. `flushPendingSync()` retries queued `ADD_BAG` and `REMOVE_BAG` items before the normal refresh; validation/client errors are deliberately discarded, while network/temporary failures remain queued. At present the user interface calls the removal path; support for an offline add must enqueue an `ADD_BAG` item with `fell_id`, `activity_id`, `bag_sequence`, and `bag_date`.
+`pending_sync` is an outbox for user-originated bag edits (`addBag` and `removeBag`):
+
+- `addBag()` inserts a temporary local bag with a negative ID, then posts to `/strava/update-bags`. On `SUCCESS`, it replaces the temp ID using the server's `bag_map` (`[temp_id, new_id]` entries). On `RETRY`, it enqueues an `ADD_BAG` item. On unrecoverable `ERROR`, it removes the optimistic local bag and any matching pending entry.
+- `removeBag()` removes the local row immediately, then posts the deletion to `/strava/update-bags`. On `RETRY`, it records a `REMOVE_BAG` item.
+- Both `addBag()` and `removeBag()` return `{ status, error }` so calling screens can show an appropriate offline-saved warning or error alert.
+- `flushPendingSync()` replays queued `ADD_BAG` and `REMOVE_BAG` items before the normal refresh, awaits `updateBagId(tempId, newId)` via `for...of`, keeps items queued on `RETRY`, and clears entries on `SUCCESS` or unrecoverable `ERROR`.
+- On the server, `handleUpdateBags` tracks matched new bag IDs in a `Set` when building `bag_map` so duplicate matches are never assigned.
 
 ## Server update and fell-counting pipeline
 
@@ -102,7 +134,7 @@ The intended server pipeline lives in `backend/strava/routes/updateActivities/`:
 3. A fell is eligible to be counted again only after the activity has moved at least 300 m from that summit. The resulting ordinal is stored as `bag_sequence`.
 4. Re-analysis inserts/reactivates current bags, deactivates stale bags for the activity, and marks the activity checked.
 
-**Current implementation status:** `backend/strava/routes/updateActivities/index.ts` has the calls to download activities and analyse streams commented out. The endpoint therefore starts and completes a job successfully but does not currently refresh Strava activities or create bags. The code in the two supporting modules is present, but it is not executed. Do not diagnose an empty post-login sync as a client-side SQLite problem until that orchestration is restored and verified.
+**Current implementation status:** `backend/strava/routes/updateActivities/index.ts` orchestrates `updateActivitiesFull` and `updateActivitiesQuick` with structured failure classification (`buildFailedJob`) and reference-safe cleanup (`scheduleJobCleanup`).
 
 Jobs are an in-memory `Map` (`backend/lib/jobs/activeJobs.ts`) and are retained for ten minutes after completion. They do not survive a server restart and are not shared between server processes.
 
@@ -118,22 +150,24 @@ Jobs are an in-memory `Map` (`backend/lib/jobs/activeJobs.ts`) and are retained 
 
 ## Key entry points
 
-| Need                                                            | Start here                                                                     |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| App providers and route groups                                  | `mobile/app/_layout.tsx`                                                       |
-| Authenticated navigation and database readiness                 | `mobile/app/(app)/_layout.tsx`                                                 |
-| Automatic refresh, polling, delta application, offline fallback | `mobile/hooks/useUpdateActivities.ts`                                          |
-| Shared HTTP behaviour                                           | `mobile/hooks/useApi.ts`                                                       |
-| Local persistence contract / native implementation              | `mobile/services/db/databaseAdapter.ts`, `mobile/services/db/sqliteAdapter.ts` |
-| SQLite DDL                                                      | `mobile/services/db/sqlite/setup.ts`                                           |
-| Local analytics/detail queries                                  | `mobile/services/db/sqlite/visuals/`                                           |
-| API route registration and Clerk middleware                     | `backend/strava/index.ts`, `backend/lib/authMiddleware.ts`                     |
-| Express setup, JSON/CORS, router mounting                       | `backend/server.ts`                                                            |
-| Clerk-managed Strava token lookup                               | `backend/strava/identity/tokens.ts`                                            |
-| Postgres schema                                                 | `backend/db/schema/`                                                           |
-| Incremental query semantics                                     | `backend/db/operations/*/select*.ts`                                           |
-| Strava activity and stream analysis                             | `backend/strava/routes/updateActivities/`                                      |
-| Seed/import data                                                | `backend/db/seed/` and `backend/db/seed/data/UKHills.csv`                      |
+| Need                                                            | Start here                                                                                          |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| App providers and route groups                                  | `mobile/app/_layout.tsx`                                                                            |
+| Authenticated navigation and database readiness                 | `mobile/app/(app)/_layout.tsx`                                                                      |
+| Automatic refresh, polling, delta application, offline fallback | `mobile/hooks/useUpdateActivities.ts`, `mobile/context/UpdateActivitiesContext.tsx`                 |
+| Offline/fallback banner & context                               | `mobile/context/OfflineModeContext.tsx`, `mobile/components/OfflineModeIndicator.tsx`               |
+| Shared HTTP behaviour & typed errors                            | `mobile/hooks/useApi.ts`, `mobile/services/errors/apiError.ts`                                      |
+| Native alert helpers                                            | `mobile/components/utils/Alert.ts`                                                                  |
+| Local persistence contract / native implementation              | `mobile/services/db/databaseAdapter.ts`, `mobile/services/db/sqliteAdapter.ts`                      |
+| SQLite DDL                                                      | `mobile/services/db/sqlite/setup.ts`                                                                |
+| Local analytics/detail queries                                  | `mobile/services/db/sqlite/visuals/`                                                                |
+| API route registration, rate limiters, and Clerk middleware     | `backend/strava/index.ts`, `backend/lib/ratelimit/rateLimiters.ts`, `backend/lib/authMiddleware.ts` |
+| Express setup, JSON/CORS, router mounting                       | `backend/server.ts`                                                                                 |
+| Clerk-managed Strava token lookup                               | `backend/strava/identity/tokens.ts`                                                                 |
+| Postgres schema                                                 | `backend/db/schema/`                                                                                |
+| Incremental query semantics                                     | `backend/db/operations/*/select*.ts`                                                                |
+| Strava activity and stream analysis                             | `backend/strava/routes/updateActivities/`                                                           |
+| Seed/import data                                                | `backend/db/seed/` and `backend/db/seed/data/UKHills.csv`                                           |
 
 ## Local development
 
@@ -165,12 +199,13 @@ cd backend; npm run db:seed
 cd backend; npm run db:update
 ```
 
-There is no automated test suite configured yet (`backend`'s `test` script is a placeholder). Before changing sync code, manually exercise OAuth, an online first sync, a repeat delta sync, an offline app launch, and an offline bag deletion followed by reconnection.
+There is no automated test suite configured yet (`backend`'s `test` script is a placeholder). Before changing sync code, manually exercise OAuth, an online first sync, a repeat delta sync, an offline app launch, and an offline bag addition/deletion followed by reconnection.
 
 ## Change guide for agents
 
 - For a new synced entity, make the server schema/operation update `updated_at`, add an authenticated paged delta route (single combined active/inactive query ordered by cursor key), add the SQLite table/migration and adapter methods using `ON CONFLICT(...) DO UPDATE` without nested transactions, fetch it in `useUpdateActivities`, and consume it only through the adapter.
 - For an API contract change, update both the backend route and the matching types/callers in `mobile/services/strava/`. Field names intentionally follow database-style snake case across this boundary.
+- For error handling on new requests, classify via `ApiError.kind` rather than inspecting raw status codes. Use the `OfflineModeIndicator` banner for app-wide background sync issues, `showAlert` / `showError` (skipping `auth` to avoid double-alerting) for manual actions, and inline fallbacks for live search.
 - For a new chart or local screen, prefer a narrow query in `mobile/services/db/sqlite/visuals/` over re-implementing joins in a component.
 - For authentication changes, preserve the Clerk deep-link redirect, Secure Store token cache, and bearer-token middleware as one flow.
 - Do not expose Strava tokens to the client. Clerk manages refresh tokens; `backend/strava/identity/tokens.ts` only retrieves the current access token server-side.

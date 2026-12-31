@@ -1,5 +1,5 @@
 import { RequestFn } from "@/hooks/useApi"
-import { sendBagUpdates } from "@/services/strava/updateBags"
+import { BagUpdateResult, sendBagUpdates } from "@/services/strava/updateBags"
 import { removeBags } from "../bag/removeBag"
 import { selectBagById } from "../bag/selectBagById"
 import { DB_TYPE } from "../constants"
@@ -10,13 +10,13 @@ export async function removeBag(
   db: DB_TYPE,
   bagId: number,
   request: RequestFn,
-): Promise<void> {
+): Promise<Omit<BagUpdateResult, "bagMap">> {
   const bag = await selectBagById(db, bagId)
-  if (!bag) return
+  if (!bag) return { status: "ERROR" }
 
   await removeBags(db, [bagId])
 
-  const { status } = await sendBagUpdates([], [bagId], request)
+  const { status, error } = await sendBagUpdates([], [bagId], request)
 
   if (status === "RETRY") {
     await insertPendingSync(db, {
@@ -32,4 +32,6 @@ export async function removeBag(
   } else if (status === "ERROR") {
     await removePendingSyncByActionAndBagId(db, "REMOVE_BAG", bagId)
   }
+
+  return { status, error }
 }
