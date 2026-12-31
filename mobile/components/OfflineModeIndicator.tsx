@@ -1,17 +1,37 @@
 import { COLOURS } from "@/constants/colours"
-import { useOfflineMode } from "@/context/OfflineModeContext"
+import { OfflineReason, useOfflineMode } from "@/context/OfflineModeContext"
 import { Ionicons } from "@expo/vector-icons"
 import { Pressable, StyleSheet, Text, View } from "react-native"
 
+const BANNER_CONFIG: Record<
+  Exclude<OfflineReason, null>,
+  { icon: keyof typeof Ionicons.glyphMap; text: string }
+> = {
+  offline: {
+    icon: "cloud-offline-outline",
+    text: "Offline — no internet connection",
+  },
+  server_down: {
+    icon: "server-outline",
+    text: "Server unavailable — using saved data",
+  },
+  rate_limited: {
+    icon: "time-outline",
+    text: "Rate limited — using saved data",
+  },
+}
+
 export function OfflineModeIndicator() {
-  const { isOffline, refresh } = useOfflineMode()
+  const { isOffline, reason, refresh } = useOfflineMode()
   if (!isOffline) return null
+
+  const config = BANNER_CONFIG[reason ?? "offline"]
 
   return (
     <View style={styles.container}>
       <View style={styles.label}>
-        <Ionicons name='cloud-offline-outline' size={15} color={COLOURS.text} />
-        <Text style={styles.text}>Offline mode</Text>
+        <Ionicons name={config.icon} size={15} color={COLOURS.text} />
+        <Text style={styles.text}>{config.text}</Text>
       </View>
       <Pressable onPress={refresh} style={styles.refreshButton}>
         <Ionicons name='refresh-outline' size={15} color={COLOURS.background} />

@@ -6,8 +6,9 @@ export async function insertUser(newUser: NewUser): Promise<User[]> {
     .insert(users)
     .values(newUser)
     .onConflictDoUpdate({
-      target: users.clerk_id,
+      target: users.id,
       set: {
+        clerk_id: newUser.clerk_id,
         first_name: newUser.first_name,
         last_name: newUser.last_name,
         profile_picture: newUser.profile_picture,

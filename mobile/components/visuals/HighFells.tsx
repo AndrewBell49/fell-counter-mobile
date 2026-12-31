@@ -86,7 +86,7 @@ export function HighFells({ style, sliderStyle }: HighFellsProps) {
         mainText={`${fell.elevation} m`}
         mainSubText={`${Math.round(fell.elevation * M_TO_FT)} ft`}
         lowerIcon='triangle'
-        lowerText={`Bagged ${fell.count} ${fell.count === 1 ? "time" : "times"}`}
+        lowerText={`${fell.country} - Bagged ${fell.count} ${fell.count === 1 ? "time" : "times"}`}
         key={fell.id}
       />
     ))

@@ -49,9 +49,9 @@ export async function flushPendingSync(
     request,
   )
 
-  bagMap.forEach(async (tempIdReturned, newIdReturned) => {
+  for (const [tempIdReturned, newIdReturned] of bagMap.entries()) {
     await db.updateBagId(tempIdReturned, newIdReturned)
-  })
+  }
 
   // Tidy up database on SUCCESS or unrecoverable ERROR (e.g. 400/422 invalid payload)
   // On RETRY (offline / 5xx), keep data in the database

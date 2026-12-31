@@ -2,6 +2,7 @@ import ActivityFellsList from "@/components/activities/ActivityFellsList"
 import ActivityOverview from "@/components/activities/ActivityOverview"
 import ManualBagButton from "@/components/activities/ManualBagButton"
 import RecheckActivityButton from "@/components/activities/RecheckActivityButton"
+import { showAlert, showError } from "@/components/utils/Alert"
 import HeaderBar from "@/components/utils/HeaderBar"
 import { Loading } from "@/components/utils/Loading"
 import { Text } from "@/components/utils/Text"
@@ -41,16 +42,30 @@ export default function ActivityDetailsScreen() {
   const handleRemoveBag = async (bagId: number) => {
     if (!database || !activityInfo) return
 
-    // Execute database deletion
-    await database.removeBag(bagId, request)
+    const { status, error } = await database.removeBag(bagId, request)
 
-    // Update state locally
     setActivityInfo({
       ...activityInfo,
       baggedFells: activityInfo.baggedFells.filter(
         (bag) => bag.bagId !== bagId,
       ),
     })
+
+    if (status === "RETRY" && error?.kind !== "auth") {
+      showAlert({
+        title: "Removed Locally",
+        message:
+          error?.kind === "rate_limit"
+            ? "Too many requests right now. The removal is saved and will sync later."
+            : "You're offline or the server is unavailable. The removal is saved and will sync automatically.",
+        type: "warning",
+      })
+    } else if (status === "ERROR") {
+      showError(
+        error?.message ?? "Could not remove this bag from the server.",
+        "Remove Failed",
+      )
+    }
   }
 
   if (activityInfo === null) {

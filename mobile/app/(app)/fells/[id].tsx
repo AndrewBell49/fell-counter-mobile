@@ -3,6 +3,7 @@ import BagCard from "@/components/fells/BagCard"
 import Classifications from "@/components/fells/Classifications"
 import TerrainMap from "@/components/fells/TerrainMap"
 import TrigpointInfo from "@/components/fells/TrigpointInfo"
+import { showAlert, showError } from "@/components/utils/Alert"
 import HeaderBar from "@/components/utils/HeaderBar"
 import { Loading } from "@/components/utils/Loading"
 import { Text } from "@/components/utils/Text"
@@ -38,6 +39,28 @@ export default function FellDetailsScreen() {
       setFellInfo(fellInfo)
     })
   }, [database, fellId])
+
+  const handleRemoveBag = async (bagId: number) => {
+    const { status, error } = await database.removeBag(bagId, request)
+    const updated = await database.getFellInfo(fellId)
+    setFellInfo(updated)
+
+    if (status === "RETRY" && error?.kind !== "auth") {
+      showAlert({
+        title: "Removed Locally",
+        message:
+          error?.kind === "rate_limit"
+            ? "Too many requests right now. The removal is saved and will sync later."
+            : "You're offline or the server is unavailable. The removal is saved and will sync automatically.",
+        type: "warning",
+      })
+    } else if (status === "ERROR") {
+      showError(
+        error?.message ?? "Could not remove this bag from the server.",
+        "Remove Failed",
+      )
+    }
+  }
 
   if (fellInfo === null) {
     return (
@@ -77,6 +100,8 @@ export default function FellDetailsScreen() {
           {fellInfo.trig ? " (Trigpoint)" : ""}
         </Text>
 
+        <Text style={styles.countryText}>{fellInfo.country}</Text>
+
         <Text style={styles.elevationText}>
           {elevationMeters}m ({elevationFeet} ft){" "}
           {isApproximateElevation ? "*" : ""}
@@ -107,12 +132,7 @@ export default function FellDetailsScreen() {
           fellInfo={fellInfo}
           fellId={fellId}
           detailDepth={currentDetailDepth}
-          removeBag={async (bagId) => {
-            await database.removeBag(bagId, request)
-            database.getFellInfo(fellId).then((fellInfo) => {
-              setFellInfo(fellInfo)
-            })
-          }}
+          removeBag={handleRemoveBag}
         />
 
         <Classifications fellInfo={fellInfo} />
@@ -133,6 +153,12 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "800",
     color: COLOURS.text,
+    marginBottom: 4,
+  },
+  countryText: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: COLOURS.textLight,
     marginBottom: 4,
   },
   elevationText: {
